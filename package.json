@@ -1,20 +1,20 @@
 {
   "name": "semester-student-planner",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "dev": "node --watch --import=./scripts/load-env.js server/index.js",
     "build": "vite build",
-    "start": "NODE_ENV=production node --env-file-if-exists=.env server/index.js",
+    "start": "NODE_ENV=production node --import=./scripts/load-env.js server/index.js",
     "db:local": "node scripts/local-postgres.js start",
     "db:stop": "node scripts/local-postgres.js stop",
-    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
-    "test": "node --test tests/validation.test.js tests/password.test.js",
-    "test:api": "node --env-file-if-exists=.env --test tests/api.test.js tests/planner-api.test.js",
+    "db:migrate": "node --import=./scripts/load-env.js scripts/migrate.js",
+    "test": "node --test tests/validation.test.js tests/password.test.js tests/task-options.test.js",
+    "test:api": "node --import=./scripts/load-env.js --test tests/api.test.js tests/planner-api.test.js tests/workflow-api.test.js",
     "test:e2e": "playwright test",
     "format": "prettier --write src server scripts tests *.js *.json *.html *.md docs/*.md"
   },

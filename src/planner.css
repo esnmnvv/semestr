@@ -828,3 +828,131 @@
     font-size: 15px;
   }
 }
+
+/* Stage 60: filters and accessible, labelled task states. */
+.task-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 22px;
+  margin-bottom: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.filter-field {
+  min-width: 0;
+}
+.filter-field label {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+.filter-field .form-control,
+.filter-field .form-select {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+.filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.task-state-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.state-select {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  padding: 6px 3px 6px 8px;
+  font-size: 16px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.state-select:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.status-todo {
+  color: #465572;
+  background: #f1f4f9;
+}
+.status-in_progress {
+  color: #2653a8;
+  background: #edf3ff;
+}
+.status-done {
+  color: #236b50;
+  background: #edf8f1;
+}
+.priority-low {
+  color: #52657b;
+  background: #f4f6f9;
+}
+.priority-normal {
+  color: #665080;
+  background: #f5f0fa;
+}
+.priority-high {
+  color: #9c4923;
+  background: #fff3e8;
+}
+.overdue-label {
+  display: block;
+  color: #a93d47;
+  font-size: 16px;
+  margin-top: 6px;
+}
+.task-overdue .task-due > span {
+  color: #a93d47;
+}
+.completed-note {
+  margin-top: 16px;
+  color: #236b50;
+}
+.task-detail-heading + .task-state-controls {
+  margin: -8px 0 20px;
+}
+.detail-overdue {
+  margin-bottom: 20px;
+}
+.task-option-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (max-width: 1000px) {
+  .task-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .task-filters {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 14px;
+  }
+  .filter-actions .btn {
+    flex: 1 1 100%;
+  }
+  .task-option-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .task-state-controls {
+    gap: 8px;
+  }
+  .state-select {
+    width: 100%;
+  }
+  .task-detail-heading + .task-state-controls .state-select {
+    width: auto;
+  }
+}
