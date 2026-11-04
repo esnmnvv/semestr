@@ -38,6 +38,24 @@ export const SUBJECT_COLORS = [
 export const isUuid = (value) =>
   typeof value === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+export const TASK_STATUSES = [
+  { value: 'todo', label: 'Нужно сделать' },
+  { value: 'in_progress', label: 'В процессе' },
+  { value: 'done', label: 'Готово' },
+];
+export const TASK_PRIORITIES = [
+  { value: 'low', label: 'Низкий' },
+  { value: 'normal', label: 'Обычный' },
+  { value: 'high', label: 'Высокий' },
+];
+export function validateTaskState(data) {
+  const errors = {};
+  if (data.status !== undefined && !TASK_STATUSES.some((s) => s.value === data.status))
+    errors.status = 'Выберите статус задания.';
+  if (data.priority !== undefined && !TASK_PRIORITIES.some((p) => p.value === data.priority))
+    errors.priority = 'Выберите приоритет задания.';
+  return errors;
+}
 export function validateSubject(data) {
   const errors = {};
   if (typeof data.name !== 'string' || !data.name.trim() || length(data.name.trim()) > 100)
@@ -71,7 +89,7 @@ export function validateDeadline(data) {
   return errors;
 }
 export function validateTask(data) {
-  const errors = validateDeadline(data);
+  const errors = { ...validateDeadline(data), ...validateTaskState(data) };
   if (typeof data.title !== 'string' || !data.title.trim() || length(data.title.trim()) > 150)
     errors.title = 'Введите название от 1 до 150 символов.';
   if (!isUuid(data.subject_id)) errors.subject_id = 'Выберите предмет.';

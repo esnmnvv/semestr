@@ -17,6 +17,16 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     version = 0,
     warningVersion = 0,
     page = 1;
+  const defaultFilters = () => ({
+    q: '',
+    subject: '',
+    status: '',
+    priority: '',
+    deadline: '',
+    sort: 'due',
+  });
+  let filters = defaultFilters();
+  const listQuery = () => new URLSearchParams({ ...filters, page: String(page) });
   let subjects = [],
     tasks = [],
     detail = null,
@@ -125,17 +135,18 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       let markup;
       if (route === 'subjects') markup = subjectsView(subjectData.subjects);
       else if (route === 'tasks') {
-        let data = await request(`/tasks?page=${page}`);
+        let data = await request(`/tasks?${listQuery()}`);
         if (!data.tasks.length && page > 1) {
           page = Math.max(1, Math.ceil(data.total / 20));
-          data = await request(`/tasks?page=${page}`);
+          data = await request(`/tasks?${listQuery()}`);
         }
         if (current !== version) return;
         tasks = data.tasks;
         markup = tasksView(
           data,
           subjectData.subjects,
-          data.tasks[0]?.timezone || getUser().timezone,
+          data.timezone || getUser().timezone,
+          filters,
         );
       } else {
         const data = await request(`/tasks/${route.split('/')[1]}`);
@@ -167,6 +178,11 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       id = button.dataset.id;
     if (action === 'close-dialog') return close();
     if (action === 'retry') return load();
+    if (action === 'reset-filters') {
+      filters = defaultFilters();
+      page = 1;
+      return load();
+    }
     if (action === 'next-page' || action === 'previous-page') {
       page += action === 'next-page' ? 1 : -1;
       return load();
@@ -216,6 +232,30 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       button.disabled = false;
     }
   });
+  root.addEventListener('change', async (event) => {
+    const control = event.target.closest('[data-task-state]');
+    if (!control || busy) return;
+    const field = control.dataset.taskState;
+    const item = activeRoute === 'tasks' ? tasks.find((t) => t.id === control.dataset.id) : detail;
+    if (!item) return;
+    const value = control.value;
+    busy = true;
+    const controls = [...root.querySelectorAll('[data-task-state]')];
+    controls.forEach((node) => (node.disabled = true));
+    try {
+      await request(`/tasks/${item.id}/state`, { method: 'PATCH', body: { [field]: value } });
+      busy = false;
+      await load();
+      showToast(field === 'status' ? 'Статус сохранён.' : 'Приоритет сохранён.');
+    } catch (error) {
+      control.value = item[field];
+      if (error.status === 401) expireSession();
+      else showToast(error.message);
+    } finally {
+      busy = false;
+      controls.forEach((node) => (node.disabled = false));
+    }
+  });
   root.addEventListener('input', (event) => {
     const form = event.target.form;
     if (!form || !['subject-form', 'task-form'].includes(form.id)) return;
@@ -236,6 +276,13 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
   });
   root.addEventListener('submit', async (event) => {
     const form = event.target;
+    if (form.id === 'task-filters') {
+      event.preventDefault();
+      if (busy) return;
+      filters = { ...defaultFilters(), ...values(form) };
+      page = 1;
+      return load();
+    }
     if (!['subject-form', 'task-form', 'delete-form'].includes(form.id)) return;
     event.preventDefault();
     if (busy) return;
@@ -307,6 +354,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     leave,
     reset: () => {
       page = 1;
+      filters = defaultFilters();
     },
   };
 }

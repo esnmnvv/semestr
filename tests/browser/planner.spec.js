@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { mkdirSync } from 'node:fs';
-process.loadEnvFile('.env');
+import '../../scripts/load-env.js';
 const emails = [];
 const password = 'Testing-student9!';
 mkdirSync('docs/screenshots', { recursive: true });
