@@ -1,4 +1,5 @@
 import express from 'express';
+import { plannerRouter } from './planner.js';
 import session from 'express-session';
 import pgSession from 'connect-pg-simple';
 import { rateLimit } from 'express-rate-limit';
@@ -49,7 +50,7 @@ export async function createApp({
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use(express.json({ limit: '12kb' }));
+  app.use(express.json({ limit: '32kb' }));
   app.use('/api', (req, res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     // JSON + a custom header prevents cross-origin form submissions. No CORS is enabled.
@@ -143,12 +144,10 @@ export async function createApp({
     } catch (error) {
       await client.query('ROLLBACK');
       if (error.code === '23505')
-        return res
-          .status(409)
-          .json({
-            message: 'Аккаунт с такой почтой уже существует. Войдите в него.',
-            errors: { email: 'Эта почта уже зарегистрирована.' },
-          });
+        return res.status(409).json({
+          message: 'Аккаунт с такой почтой уже существует. Войдите в него.',
+          errors: { email: 'Эта почта уже зарегистрирована.' },
+        });
       throw error;
     } finally {
       client.release();
@@ -201,6 +200,7 @@ export async function createApp({
     );
     res.json({ user: await readProfile(pool, req.session.userId) });
   });
+  app.use('/api', plannerRouter(pool, requireUser));
   app.use('/api', (_req, res) => res.status(404).json({ message: 'Страница не найдена.' }));
   app.use((error, _req, res, next) => {
     if (res.headersSent) return next(error);
@@ -209,11 +209,9 @@ export async function createApp({
         .status(400)
         .json({ message: 'Не удалось прочитать запрос. Проверьте введённые данные.' });
     console.error('Request failed:', error.code || error.name);
-    res
-      .status(503)
-      .json({
-        message: 'Не удалось связаться с базой данных. Ваши поля сохранены — попробуйте ещё раз.',
-      });
+    res.status(503).json({
+      message: 'Не удалось связаться с базой данных. Ваши поля сохранены — попробуйте ещё раз.',
+    });
   });
   return app;
 }

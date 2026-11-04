@@ -26,3 +26,59 @@ export function validateAuth(data, mode) {
   }
   return errors;
 }
+
+export const SUBJECT_COLORS = [
+  { value: '#4263EB', label: 'Синий' },
+  { value: '#2D8C70', label: 'Зелёный' },
+  { value: '#C47B27', label: 'Охра' },
+  { value: '#8B65B7', label: 'Сиреневый' },
+  { value: '#C46579', label: 'Розовый' },
+  { value: '#65758B', label: 'Серый' },
+];
+export const isUuid = (value) =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+export function validateSubject(data) {
+  const errors = {};
+  if (typeof data.name !== 'string' || !data.name.trim() || length(data.name.trim()) > 100)
+    errors.name = 'Введите название от 1 до 100 символов.';
+  if (typeof data.teacher !== 'string' || !data.teacher.trim() || length(data.teacher.trim()) > 150)
+    errors.teacher = 'Введите имя преподавателя от 1 до 150 символов.';
+  if (data.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(data.color))
+    errors.color = 'Выберите цвет предмета.';
+  return errors;
+}
+export function validateDeadline(data) {
+  const errors = {};
+  const date =
+    typeof data.due_date === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(data.due_date) &&
+    !data.due_date.startsWith('0000')
+      ? new Date(data.due_date + 'T00:00:00Z')
+      : null;
+  if (
+    !date ||
+    !Number.isFinite(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== data.due_date
+  )
+    errors.due_date = 'Выберите существующую дату сдачи.';
+  if (
+    data.due_time !== undefined &&
+    data.due_time !== '' &&
+    (typeof data.due_time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.due_time))
+  )
+    errors.due_time = 'Введите время от 00:00 до 23:59.';
+  return errors;
+}
+export function validateTask(data) {
+  const errors = validateDeadline(data);
+  if (typeof data.title !== 'string' || !data.title.trim() || length(data.title.trim()) > 150)
+    errors.title = 'Введите название от 1 до 150 символов.';
+  if (!isUuid(data.subject_id)) errors.subject_id = 'Выберите предмет.';
+  if (
+    data.description !== undefined &&
+    (typeof data.description !== 'string' || length(data.description) > 3000)
+  )
+    errors.description = 'Описание не должно превышать 3000 символов.';
+  return errors;
+}

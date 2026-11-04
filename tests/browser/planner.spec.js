@@ -118,6 +118,9 @@ test('desktop auth screens render with local fonts and no horizontal scroll', as
     await page.goto(`/#/${mode}`);
     await expect(page.locator('#auth-form')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.fonts.check('16px "Golos Text"', 'Привет'))).toBe(
+      true,
+    );
     await page.screenshot({ path: `docs/screenshots/${mode}-desktop.png`, fullPage: true });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

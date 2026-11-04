@@ -6,7 +6,22 @@ import '@fontsource/golos-text/latin-400.css';
 import '@fontsource/golos-text/latin-500.css';
 import '@fontsource/golos-text/latin-600.css';
 import './style.css';
+import './planner.css';
+import { createPlanner } from './planner.js';
 import {
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Info,
+  LibraryBig,
+  NotebookPen,
+  TriangleAlert,
+  CloudOff,
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeft,
+  ArrowDownWideNarrow,
   createIcons,
   CalendarDays,
   MoreHorizontal,
@@ -36,9 +51,22 @@ import {
 } from 'lucide';
 import { request } from './api.js';
 import { validateAuth, validateProfile } from './validation.js';
-import { authView, homeView, profileView, icon, timezoneLabel } from './views.js';
+import { authView, homeView, profileView, icon, timezoneLabel, shell } from './views.js';
 
 const icons = {
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Info,
+  LibraryBig,
+  NotebookPen,
+  TriangleAlert,
+  CloudOff,
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeft,
+  ArrowDownWideNarrow,
   CalendarDays,
   MoreHorizontal,
   BookOpen,
@@ -77,11 +105,14 @@ const drawIcons = () =>
 const formData = (form) => Object.fromEntries(new FormData(form));
 const dirty = () => {
   const form = document.querySelector('#profile-form');
-  return !!(
-    form &&
-    user &&
-    (form.elements.name.value.trim() !== user.name ||
-      form.elements.timezone.value !== user.timezone)
+  return (
+    planner.isDirty() ||
+    !!(
+      form &&
+      user &&
+      (form.elements.name.value.trim() !== user.name ||
+        form.elements.timezone.value !== user.timezone)
+    )
   );
 };
 function setErrors(form, errors = {}, message = '') {
@@ -156,13 +187,17 @@ function updateDirtyState() {
 }
 function render() {
   clearInterval(clock);
+  planner.leave();
   root.innerHTML = user
-    ? route === 'profile'
-      ? profileView(user)
-      : homeView(user)
+    ? planner.isRoute(route)
+      ? shell(user, route.split('/')[0], '<div id="planner-content"></div>')
+      : route === 'profile'
+        ? profileView(user)
+        : homeView(user)
     : authView(route === 'register' ? 'register' : 'login');
-  document.title = `${user ? (route === 'profile' ? 'Мой профиль' : 'Обзор') : route === 'register' ? 'Регистрация' : 'Вход'} — Семестр`;
+  document.title = `${user ? (route.startsWith('tasks') ? 'Мои задания' : route === 'subjects' ? 'Мои предметы' : route === 'profile' ? 'Мой профиль' : 'Обзор') : route === 'register' ? 'Регистрация' : 'Вход'} — Семестр`;
   drawIcons();
+  if (user && planner.isRoute(route)) planner.load(route);
   if (route === 'profile' && user) {
     updateClock();
     clock = setInterval(updateClock, 10000);
@@ -171,7 +206,7 @@ function render() {
 function navigate() {
   const requested = location.hash.replace('#/', '') || (user ? 'home' : 'login');
   route = user
-    ? ['home', 'profile'].includes(requested)
+    ? ['home', 'profile'].includes(requested) || planner.isRoute(requested)
       ? requested
       : 'home'
     : requested === 'register'
@@ -186,10 +221,25 @@ function go(page) {
   navigate();
 }
 
+const planner = createPlanner({
+  root,
+  getUser: () => user,
+  drawIcons,
+  showToast,
+  go,
+  expireSession: () => {
+    user = null;
+    busy = false;
+    go('login');
+    setErrors(document.querySelector('form'), {}, 'Сессия завершена. Войдите ещё раз.');
+  },
+});
+
 root.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (busy) return;
   const form = event.target;
+  if (!['auth-form', 'profile-form'].includes(form.id)) return;
   const values = formData(form);
   const auth = form.id === 'auth-form';
   const errors = auth ? validateAuth(values, form.dataset.mode) : validateProfile(values);
@@ -204,6 +254,7 @@ root.addEventListener('submit', async (event) => {
     user = data.user;
     busy = false;
     if (auth) {
+      planner.reset();
       channel?.postMessage('signed-in');
       go('home');
       showToast(
@@ -259,8 +310,8 @@ root.addEventListener('click', async (event) => {
     document.querySelector('#name').focus();
   }
   const logout = event.target.closest('[data-action=logout]');
-  if (logout && !busy) {
-    if (dirty() && !window.confirm('Изменения профиля не сохранены. Выйти без сохранения?')) return;
+  if (logout && !busy && !planner.isBusy()) {
+    if (dirty() && !window.confirm('Изменения не сохранены. Выйти без сохранения?')) return;
     busy = true;
     logout.disabled = true;
     try {
@@ -278,13 +329,16 @@ root.addEventListener('click', async (event) => {
   const link = event.target.closest('a[href^="#/"]');
   if (link) {
     event.preventDefault();
-    if (busy) return;
-    if (dirty() && !window.confirm('Изменения профиля не сохранены. Перейти без сохранения?'))
-      return;
+    if (busy || planner.isBusy()) return;
+    if (dirty() && !window.confirm('Изменения не сохранены. Перейти без сохранения?')) return;
     go(link.getAttribute('href').slice(2));
   }
 });
 window.addEventListener('hashchange', () => {
+  if (planner.isBusy()) {
+    history.replaceState(null, '', `#/${route}`);
+    return;
+  }
   if (dirty() && !window.confirm('Перейти без сохранения изменений?')) {
     history.replaceState(null, '', `#/${route}`);
     return;
