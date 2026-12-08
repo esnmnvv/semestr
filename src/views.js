@@ -1,3 +1,10 @@
+import {
+  registerConfirmField,
+  registerNameField,
+  registerText,
+  registerWelcome,
+} from './register-view.js';
+
 export const escape = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -18,7 +25,17 @@ export function weekIllustration() {
 
 export function authView(mode) {
   const register = mode === 'register';
-  return `<div class="auth-layout"><section class="auth-story">${brand()}<div class="story-copy"><div class="story-tag"><span></span>Твоё пространство для учёбы</div><h1>Меньше хаоса.<br>Больше ясности.</h1><p>Предметы, планы и дедлайны —<br>в одном месте. А в голове — порядок.</p></div>${weekIllustration()}<div class="story-footer"><span>Всё начинается с небольшого плана.</span><span class="example-label">Пример учебной недели</span></div></section><main class="auth-main"><div class="auth-switch"><span>${register ? 'Уже есть аккаунт?' : 'Первый раз здесь?'}</span><a class="btn btn-outline" href="#/${register ? 'login' : 'register'}">${register ? 'Войти' : 'Создать аккаунт'}</a></div><div class="auth-form-wrap"><span class="form-welcome">${icon(register ? 'user-round-plus' : 'hand')}</span><h2>${register ? 'Начнём твой семестр' : 'С возвращением'}</h2><p class="form-intro">${register ? 'Создай аккаунт и освободи голову для главного.' : 'Твои планы на месте. Войди, чтобы продолжить.'}</p><form id="auth-form" data-mode="${mode}" novalidate><div class="form-alert" role="alert" hidden></div>${register ? field('name', 'Как тебя зовут', 'text', 'Например, Алина', 'autocomplete="given-name" maxlength="100" required') : ''}${field('email', 'Электронная почта', 'email', 'you@example.com', 'autocomplete="email" maxlength="254" inputmode="email" required')}${field('password', 'Пароль', 'password', register ? 'От 8 до 128 символов' : 'Введи свой пароль', `autocomplete="${register ? 'new-password' : 'current-password'}" maxlength="128" required`)}${register ? field('confirmPassword', 'Повтори пароль', 'password', 'Ещё раз, чтобы не ошибиться', 'autocomplete="new-password" maxlength="128" required') : `<div class="session-note">${icon('check')} Останемся в аккаунте на этом устройстве</div>`}<button class="btn btn-primary auth-submit" type="submit"><span>${register ? 'Создать аккаунт' : 'Войти в Семестр'}</span>${icon('arrow-right')}</button></form><div class="privacy-note">${icon('lock-keyhole')}<p>Твоё личное пространство.<br>Данные аккаунта доступны только тебе.</p></div></div><footer class="auth-footer"><span>Семестр · Планировщик студента</span><span>Сделано для спокойной учёбы</span></footer></main></div>`;
+  const text = register
+    ? registerText
+    : {
+        switchQuestion: 'Первый раз здесь?',
+        switchLink: 'Создать аккаунт',
+        title: 'С возвращением',
+        intro: 'Твои планы на месте. Войди, чтобы продолжить.',
+        submit: 'Войти в Семестр',
+        passwordPlaceholder: 'Введи свой пароль',
+      };
+  return `<div class="auth-layout"><section class="auth-story">${brand()}<div class="story-copy"><div class="story-tag"><span></span>Твоё пространство для учёбы</div><h1>Меньше хаоса.<br>Больше ясности.</h1><p>Предметы, планы и дедлайны —<br>в одном месте. А в голове — порядок.</p></div>${weekIllustration()}<div class="story-footer"><span>Всё начинается с небольшого плана.</span><span class="example-label">Пример учебной недели</span></div></section><main class="auth-main"><div class="auth-switch"><span>${text.switchQuestion}</span><a class="btn btn-outline" href="#/${register ? 'login' : 'register'}">${text.switchLink}</a></div><div class="auth-form-wrap"><span class="form-welcome">${register ? registerWelcome() : icon('hand')}</span><h2>${text.title}</h2><p class="form-intro">${text.intro}</p><form id="auth-form" data-mode="${mode}" novalidate><div class="form-alert" role="alert" hidden></div>${register ? registerNameField() : ''}${field('email', 'Электронная почта', 'email', 'you@example.com', 'autocomplete="email" maxlength="254" inputmode="email" required')}${field('password', 'Пароль', 'password', text.passwordPlaceholder, `autocomplete="${register ? 'new-password' : 'current-password'}" maxlength="128" required`)}${register ? registerConfirmField() : `<div class="session-note">${icon('check')} Останемся в аккаунте на этом устройстве</div>`}<button class="btn btn-primary auth-submit" type="submit"><span>${text.submit}</span>${icon('arrow-right')}</button></form><div class="privacy-note">${icon('lock-keyhole')}<p>Твоё личное пространство.<br>Данные аккаунта доступны только тебе.</p></div></div><footer class="auth-footer"><span>Семестр · Планировщик студента</span><span>Сделано для спокойной учёбы</span></footer></main></div>`;
 }
 
 export function initials(name) {
