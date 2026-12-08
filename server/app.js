@@ -1,18 +1,13 @@
 import express from 'express';
 import { plannerRouter } from './planner.js';
+import { mountAccountRoutes } from './account.js';
 import session from 'express-session';
 import pgSession from 'connect-pg-simple';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { randomBytes } from 'node:crypto';
-import { hashPassword, verifyPassword } from './password.js';
-import { readProfile, withUser } from './db.js';
-import {
-  DEFAULT_TIMEZONE,
-  normalizeEmail,
-  validateAuth,
-  validateProfile,
-} from '../src/validation.js';
+import { hashPassword } from './password.js';
+import { readProfile } from './db.js';
+import { DEFAULT_TIMEZONE, normalizeEmail, validateAuth } from '../src/validation.js';
 
 export async function createApp({
   pool,
@@ -94,7 +89,6 @@ export async function createApp({
     legacyHeaders: false,
     message: { message: 'Слишком много попыток. Попробуйте снова через 15 минут.' },
   });
-  const dummyHash = await hashPassword(randomBytes(32).toString('hex'));
   const establishSession = async (req, id) => {
     await new Promise((resolve, reject) =>
       req.session.regenerate((error) => (error ? reject(error) : resolve())),
@@ -113,10 +107,6 @@ export async function createApp({
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');
     res.json({ ok: true });
-  });
-  app.get('/api/auth/session', async (req, res) => {
-    const user = req.session.userId ? await readProfile(pool, req.session.userId) : null;
-    res.json({ user: user || null });
   });
   app.post('/api/auth/register', authLimiter, async (req, res) => {
     const errors = validateAuth(req.body || {}, 'register');
@@ -155,51 +145,7 @@ export async function createApp({
     await establishSession(req, id);
     res.status(201).json({ user: await readProfile(pool, id) });
   });
-  app.post('/api/auth/login', authLimiter, async (req, res) => {
-    const errors = validateAuth(req.body || {}, 'login');
-    if (Object.keys(errors).length)
-      return res.status(422).json({ message: 'Проверьте заполненные поля.', errors });
-    const { rows } = await pool.query('SELECT id, password_hash FROM users WHERE email = $1', [
-      normalizeEmail(req.body.email),
-    ]);
-    const valid = await verifyPassword(req.body.password, rows[0]?.password_hash || dummyHash);
-    if (!rows[0] || !valid)
-      return res
-        .status(401)
-        .json({ message: 'Неверная почта или пароль. Проверьте данные и попробуйте ещё раз.' });
-    await establishSession(req, rows[0].id);
-    res.json({ user: await readProfile(pool, rows[0].id) });
-  });
-  app.post('/api/auth/logout', async (req, res) => {
-    await new Promise((resolve, reject) =>
-      req.session.destroy((error) => (error ? reject(error) : resolve())),
-    );
-    res.clearCookie('semester.sid', {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: production,
-      path: '/',
-    });
-    res.json({ ok: true });
-  });
-  app.get('/api/profile', requireUser, async (req, res) => {
-    const user = await readProfile(pool, req.session.userId);
-    if (!user) return res.status(401).json({ message: 'Войдите в аккаунт заново.' });
-    res.json({ user });
-  });
-  app.patch('/api/profile', requireUser, async (req, res) => {
-    const errors = validateProfile(req.body || {});
-    if (Object.keys(errors).length)
-      return res.status(422).json({ message: 'Проверьте заполненные поля.', errors });
-    await withUser(pool, req.session.userId, (client) =>
-      client.query('UPDATE profiles SET name = $1, timezone = $2 WHERE id = $3', [
-        req.body.name.trim(),
-        req.body.timezone,
-        req.session.userId,
-      ]),
-    );
-    res.json({ user: await readProfile(pool, req.session.userId) });
-  });
+  await mountAccountRoutes(app, { pool, authLimiter, establishSession, requireUser, production });
   app.use('/api', plannerRouter(pool, requireUser));
   app.use('/api', (_req, res) => res.status(404).json({ message: 'Страница не найдена.' }));
   app.use((error, _req, res, next) => {

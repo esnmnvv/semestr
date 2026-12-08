@@ -50,8 +50,9 @@ import {
   ShieldCheck,
 } from 'lucide';
 import { request } from './api.js';
+import { profileView } from './profile-view.js';
 import { validateAuth, validateProfile } from './validation.js';
-import { authView, homeView, profileView, icon, timezoneLabel, shell } from './views.js';
+import { authView, homeView, icon, timezoneLabel, shell } from './views.js';
 
 const icons = {
   Plus,

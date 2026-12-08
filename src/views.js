@@ -7,9 +7,9 @@ export const icon = (name, className = '') =>
   `<i data-lucide="${name}" class="${className}" aria-hidden="true"></i>`;
 export const brand = () =>
   `<a class="brand" href="#/home" aria-label="Семестр — главная"><span class="brand-mark">${icon('calendar-days')}</span><span>семестр<span class="brand-dot">.</span></span></a>`;
-const errorSlot = (name) =>
+export const errorSlot = (name) =>
   `<span class="field-error" id="${name}-error" aria-live="polite"></span>`;
-const field = (name, label, type = 'text', placeholder = '', extra = '') =>
+export const field = (name, label, type = 'text', placeholder = '', extra = '') =>
   `<div class="field"><label for="${name}">${label}</label><div class="input-wrap"><input class="form-control" id="${name}" name="${name}" type="${type}" placeholder="${placeholder}" aria-describedby="${name}-error" ${extra}>${type === 'password' ? `<button class="password-toggle" type="button" data-toggle-password="${name}" aria-label="Показать ${name === 'confirmPassword' ? 'повтор пароля' : 'пароль'}" aria-pressed="false">${icon('eye')}</button>` : ''}</div>${errorSlot(name)}</div>`;
 
 export function weekIllustration() {
@@ -88,34 +88,5 @@ export function homeView(user) {
     user,
     'home',
     `<div class="page-heading"><div><h1>Привет, ${first}!</h1><p>Это твой Семестр. Давай начнём с самого важного.</p></div><span class="small-pill">${icon('circle-check')} Аккаунт создан</span></div><section class="welcome-panel"><div><span class="welcome-label">Место для твоих планов</span><h2>Планы становятся<br>понятнее по шагам.</h2><p>Добавь предметы, запиши задания и сроки.<br class="desktop-break"> Собери свой учебный план в одном месте.</p><a class="btn btn-white" href="#/subjects">Открыть предметы ${icon('arrow-up-right')}</a></div><div class="welcome-art" aria-hidden="true"><div class="art-page"><span>Мой семестр</span><div class="art-check">${icon('check')} Создать аккаунт</div><div>${icon('circle')} Настроить профиль</div><div class="art-line"></div><div class="art-line short"></div><span class="art-sticker">Отличный старт!</span></div></div></section><div class="home-columns"><section class="start-section"><h2>Твоё пространство готово</h2><p>Предметы и задания уже доступны. Начни с того, что изучаешь сейчас.</p><a class="profile-link-card" href="#/profile"><span class="icon-tile">${icon('user-round')}</span><div><h3>Настроить профиль</h3><p>Имя, почта и твой часовой пояс</p></div>${icon('arrow-up-right')}</a><div class="connection-row"><span class="status-dot"></span>Ты вошёл в личный аккаунт</div></section><aside class="next-section"><span class="small-pill neutral">В следующих обновлениях</span><h2>Учёба обретёт свой ритм</h2><p>Главная со статистикой, календарь и напоминания появятся в следующих этапах.</p><div class="upcoming-icons">${icon('book-open')}${icon('list-checks')}${icon('calendar-days')}${icon('bell')}</div></aside></div>`,
-  );
-}
-
-export function profileView(user) {
-  const common = [
-    'Asia/Bishkek',
-    'Asia/Almaty',
-    'Asia/Tashkent',
-    'Europe/Moscow',
-    'Europe/Kaliningrad',
-    'Asia/Yekaterinburg',
-    'Asia/Novosibirsk',
-    'Asia/Vladivostok',
-    'Europe/Berlin',
-    'Europe/London',
-    'America/New_York',
-    'UTC',
-  ];
-  const timezones = [...new Set([...common, user.timezone, ...Intl.supportedValuesOf('timeZone')])];
-  const joined = new Intl.DateTimeFormat('ru', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: user.timezone,
-  }).format(new Date(user.created_at));
-  return shell(
-    user,
-    'profile',
-    `<div class="page-heading"><div><h1>Мой профиль</h1><p>Немного о тебе. Чтобы Семестр работал в твоём ритме.</p></div></div><div class="profile-columns"><section class="profile-panel"><div class="profile-identity"><span class="avatar avatar-large">${escape(initials(user.name))}</span><div><h2 data-user-name>${escape(user.name)}</h2><p>${escape(user.email)}</p></div><span class="account-label">Личный аккаунт</span></div><form id="profile-form" novalidate><div class="section-intro"><h2>Личные данные</h2><p>Так ты будешь отображаться в планировщике.</p></div><div class="form-alert" role="alert" hidden></div>${field('name', 'Имя', 'text', 'Как тебя зовут', `value="${escape(user.name)}" autocomplete="given-name" maxlength="100" required`)}<div class="field"><label for="profile-email">Электронная почта</label><div class="input-wrap">${icon('mail', 'input-prefix')}<input class="form-control with-prefix" id="profile-email" type="email" value="${escape(user.email)}" readonly aria-describedby="email-note">${icon('lock-keyhole', 'input-suffix')}</div><span class="field-help" id="email-note">Почта используется для входа в аккаунт.</span></div><div class="section-intro timezone-intro"><h2>Время и планирование</h2><p>Ориентируемся на твой часовой пояс.</p></div><div class="field"><label for="timezone">Часовой пояс</label><div class="input-wrap">${icon('globe-2', 'input-prefix')}<select class="form-select with-prefix" id="timezone" name="timezone" aria-describedby="timezone-error timezone-note">${timezones.map((zone) => `<option value="${escape(zone)}" ${zone === user.timezone ? 'selected' : ''}>${escape(timezoneLabel(zone))}</option>`).join('')}</select></div>${errorSlot('timezone')}<span class="field-help" id="timezone-note">Даты и время будут отображаться в выбранном часовом поясе.</span></div><div class="profile-form-footer"><span id="save-hint">Все изменения сохранены</span><div><button class="btn btn-text" type="button" data-action="reset-profile" disabled>Отменить</button><button class="btn btn-primary" type="submit" disabled>${icon('check')} Сохранить изменения</button></div></div></form></section><aside class="profile-aside"><section class="timezone-card"><span class="icon-tile">${icon('clock-3')}</span><h2>Твоё местное время</h2><div class="local-clock" id="local-clock"></div><p id="local-date"></p><div class="timezone-card-bottom">${icon('map-pin')}<span id="clock-timezone">${escape(timezoneLabel(user.timezone))}</span></div></section><section class="profile-tip">${icon('shield-check')}<h2>Только твоё</h2><p>Твой профиль видишь только ты. Пароль хранится в защищённом виде, а выход завершает текущую сессию.</p></section><div class="joined-note">В Семестре с ${joined}</div></aside></div>`,
   );
 }
