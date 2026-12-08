@@ -7,27 +7,30 @@ const isoDate = (date) => date.toISOString().slice(0, 10);
 const civilDate = (date) => new Date(date + 'T00:00:00Z');
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 const dayLabel = (day) => dateText(civilDate(day), 'UTC', { weekday: 'long', year: undefined });
-const subjectAction =
+export const subjectAction =
   '<button class="btn btn-outline" data-planner-action="new-subject">Добавить предмет</button>';
-const newTaskButton = (subjectCount) =>
+export const newTaskButton = (subjectCount) =>
   subjectCount
     ? `<button class="btn btn-primary" data-planner-action="new-task">${icon('plus')} Добавить задание</button>`
     : `<button class="btn btn-primary" data-planner-action="new-subject">${icon('plus')} Добавить предмет</button>`;
 
-function emptySchedule(message, action) {
+export function emptySchedule(message, action) {
   return `<div class="schedule-empty"><p>${message}</p>${action}</div>`;
 }
 
-function scheduleTasks(tasks) {
+export function scheduleTasks(tasks, { inCalendar = false } = {}) {
   return `<ul class="schedule-tasks">${tasks
     .map((task) => {
       const status = TASK_STATUSES.find(({ value }) => value === task.status);
       const priority = TASK_PRIORITIES.find(({ value }) => value === task.priority);
-      return `<li><a class="schedule-task" href="#/calendar/tasks/${task.id}">
+      const day = inCalendar
+        ? ''
+        : `<span>${dateText(task.due_at, task.timezone, { day: '2-digit', month: '2-digit' })}</span>`;
+      return `<li><a class="schedule-task" href="#/${inCalendar ? 'calendar/' : ''}tasks/${task.id}">
       <div class="schedule-task-main"><strong>${escape(task.title)}</strong><span class="schedule-subject">${colorMark(task.subject_color)} ${escape(task.subject_name)}</span>
-      <span class="schedule-task-tags"><span class="status-${status.value}">${status.label}</span><span class="priority-${priority.value}">${priority.label} приоритет</span></span>
-      </div><div class="schedule-task-due"><time datetime="${escape(task.due_at)}">${escape(task.due_time)}</time>
-      ${task.is_overdue ? '<strong class="overdue-label">Просрочено</strong>' : ''}
+      ${inCalendar ? `<span class="schedule-task-tags"><span class="status-${status.value}">${status.label}</span><span class="priority-${priority.value}">${priority.label} приоритет</span></span>` : ''}
+      </div><div class="schedule-task-due"><time datetime="${escape(task.due_at)}">${day}${escape(task.due_time)}</time>
+      ${inCalendar && task.is_overdue ? '<strong class="overdue-label">Просрочено</strong>' : ''}
       </div>${icon('chevron-right')}
     </a></li>`;
     })
@@ -98,7 +101,7 @@ export function calendarView(data, subjectCount) {
     </header>
     ${
       data.tasks.length
-        ? scheduleTasks(data.tasks)
+        ? scheduleTasks(data.tasks, { inCalendar: true })
         : emptySchedule(
             'На этот день заданий нет.',
             subjectCount ? newTaskButton(subjectCount) : subjectAction,

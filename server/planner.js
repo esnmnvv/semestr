@@ -1,20 +1,18 @@
 import { Router } from 'express';
 import { withUser } from './db.js';
-import { mountTaskRoutes, taskFields, taskJoin, deadlineOrder, PAGE_SIZE } from './task-routes.js';
+import {
+  mountTaskRoutes,
+  taskJoin,
+  deadlineOrder,
+  tasksByDeadline,
+  PAGE_SIZE,
+} from './task-routes.js';
 import { mountTaskSearch, readPage } from './task-search.js';
 import { mountSubjectRoutes, SUBJECT_HAS_TASKS } from './subject-routes.js';
 import { mountTaskState } from './task-state.js';
-import { checkBody, fail } from './planner-errors.js';
+import { mountDashboard } from './dashboard.js';
+import { fail } from './planner-errors.js';
 import { validateDeadline, isUuid } from '../src/validation.js';
-
-async function tasksByDeadline(client, where, params, limit, offset = 0) {
-  const { rows } = await client.query(
-    `SELECT ${taskFields} ${taskJoin} WHERE ${where}
-    ORDER BY ${deadlineOrder} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-    [...params, limit, offset],
-  );
-  return rows;
-}
 
 export { DEADLINE_FILTERS } from './task-search.js';
 
@@ -25,6 +23,7 @@ export function plannerRouter(pool, requireUser) {
     if (!isUuid(id)) return next(fail(404, 'Запись не найдена.'));
     next();
   });
+  mountDashboard(router, pool);
   router.get('/calendar', async (req, res) => {
     const requestedPage = readPage(req.query, ['month', 'day', 'page']);
     const { month, day } = req.query;

@@ -458,6 +458,80 @@ test('seven days end at the same profile-local clock time across 167/169-hour DS
   }
 });
 
+test('dashboard checks empty state, 50%, 25%, rounding and deletion', async () => {
+  const empty = await call('/dashboard');
+  assert.equal(empty.status, 200, JSON.stringify(empty.data));
+  assert.deepEqual(empty.data, {
+    total: 0,
+    completed: 0,
+    percent: 0,
+    upcoming: [],
+    overdue: [],
+    overdue_total: 0,
+    page: 1,
+    page_size: 20,
+  });
+  const firstDone = await seed({ status: 'done' });
+  const secondDone = await seed({ status: 'done' });
+  await seed({ due_at: '2000-01-01T12:00Z' });
+  await seed();
+  const { data: half } = await call('/dashboard');
+  assert.equal(half.total, 4);
+  assert.equal(half.completed, 2);
+  assert.equal(half.percent, 50);
+  assert.equal(half.upcoming.length, 1);
+  assert.equal(half.overdue.length, 1);
+  assert.equal((await state(firstDone.id, { status: 'in_progress' })).status, 200);
+  assert.equal((await call('/dashboard')).data.percent, 25);
+  assert.equal(
+    (await call(`/tasks/${firstDone.id}`, { method: 'DELETE', body: { confirm: true } })).status,
+    200,
+  );
+  assert.equal((await call('/dashboard')).data.percent, 33);
+  assert.equal(
+    (await call(`/tasks/${secondDone.id}`, { method: 'DELETE', body: { confirm: true } })).status,
+    200,
+  );
+  assert.equal((await call('/dashboard')).data.percent, 0);
+});
+
+test('dashboard limits the closest deadlines and pages overdue tasks without exposing foreign tasks', async () => {
+  const dueDates = ['12', '11', '04', '03', '08', '09', '05'];
+  const future = await Promise.all(
+    dueDates.map((day) => seed({ due_at: `2032-01-${day}T12:00Z` })),
+  );
+  await seed({ status: 'done', due_at: '2000-01-01T00:00Z' });
+  await withUser(pool, alice.id, (db) =>
+    db.query(
+      `INSERT INTO tasks (subject_id, title, due_at)
+      SELECT $1, 'Просрочено ' || n, timestamptz '2000-02-01T00:00Z' + n * interval '1 hour'
+      FROM generate_series(1, 21) n`,
+      [first.id],
+    ),
+  );
+  const foreignTask = await call('/tasks', {
+    method: 'POST',
+    cookie: bob.cookie,
+    body: { subject_id: foreign.id, title: 'Чужая запись', due_date: '2032-01-01' },
+  });
+  assert.equal(foreignTask.status, 201);
+  const { data } = await call('/dashboard');
+  assert.deepEqual(
+    data.upcoming.map((task) => task.id),
+    [3, 2, 6, 4, 5].map((i) => future[i].id),
+  );
+  assert.equal(data.total, 29);
+  assert.equal(data.overdue_total, 21);
+  assert.equal(data.overdue.length, 20);
+  const last = (await call('/dashboard?page=3')).data;
+  assert.equal(last.page, 2);
+  assert.deepEqual(
+    last.overdue.map((task) => task.title),
+    ['Просрочено 21'],
+  );
+  assert.equal((await call('/dashboard', { cookie: '' })).status, 401);
+});
+
 test('calendar uses the profile timezone at midnight, returns done tasks and excludes foreign records', async () => {
   const firstTask = await seed({ due_at: '2032-02-28T17:59Z', status: 'done' });
   const leapDayTask = await seed({ due_at: '2032-02-28T18:00Z' });

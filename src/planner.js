@@ -11,6 +11,7 @@ import {
   errorView,
 } from './planner-views.js';
 import { calendarView, moveMonth } from './schedule-views.js';
+import { dashboardView } from './dashboard-view.js';
 import { subjectForm, subjectsView } from './subject-views.js';
 import { stateSavedMessage } from './task-state.js';
 
@@ -19,6 +20,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     version = 0,
     warningVersion = 0,
     page = 1;
+  let dashboardPage = 1;
   let calendarQuery = { page: 1 };
   let calendarData;
   const defaultFilters = () => ({
@@ -45,7 +47,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
   const values = (form) => Object.fromEntries(new FormData(form));
   const taskRoute = /^(?:calendar\/)?tasks\/([0-9a-f-]+)$/i;
   const isRoute = (value) =>
-    ['calendar', 'subjects', 'tasks'].includes(value) || taskRoute.test(value);
+    ['home', 'calendar', 'subjects', 'tasks'].includes(value) || taskRoute.test(value);
   const isDirty = () =>
     !!(
       dialog?.open &&
@@ -124,6 +126,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     try {
       const taskId = taskRoute.exec(route)?.[1];
       let path;
+      if (route === 'home') path = `/dashboard?page=${dashboardPage}`;
       if (route === 'calendar') path = `/calendar?${new URLSearchParams(calendarQuery)}`;
       if (route === 'tasks') path = `/tasks?${listQuery()}`;
       if (taskId) path = `/tasks/${taskId}`;
@@ -135,7 +138,10 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       const newSubjects = subjectData.subjects;
       let markup;
       if (route === 'subjects') markup = subjectsView(newSubjects);
-      else if (route === 'calendar') {
+      else if (route === 'home') {
+        dashboardPage = data.page;
+        markup = dashboardView(getUser(), data, newSubjects.length);
+      } else if (route === 'calendar') {
         calendarData = data;
         calendarQuery.page = data.page;
         markup = calendarView(data, newSubjects.length);
@@ -184,14 +190,15 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     }
     if (action === 'next-page' || action === 'previous-page') {
       const step = action === 'next-page' ? 1 : -1;
-      if (activeRoute === 'calendar')
+      if (activeRoute === 'home') dashboardPage += step;
+      else if (activeRoute === 'calendar')
         calendarQuery = {
           month: calendarData.month,
           day: calendarData.day,
           page: calendarData.page + step,
         };
       else page += step;
-      const focus = activeRoute === 'calendar' ? '#calendar-day-title' : undefined;
+      const focus = { home: '#overdue-title', calendar: '#calendar-day-title' }[activeRoute];
       return load(activeRoute, focus);
     }
     if (action === 'calendar-day') {
@@ -382,6 +389,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     reset: () => {
       page = 1;
       filters = defaultFilters();
+      dashboardPage = 1;
       calendarQuery = { page: 1 };
     },
   };
