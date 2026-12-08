@@ -12,6 +12,7 @@ import {
 } from './planner-views.js';
 import { calendarView, moveMonth } from './schedule-views.js';
 import { subjectForm, subjectsView } from './subject-views.js';
+import { stateSavedMessage } from './task-state.js';
 
 export function createPlanner({ root, getUser, drawIcons, showToast, go, expireSession }) {
   let activeRoute = '',
@@ -271,7 +272,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       await request(`/tasks/${item.id}/state`, { method: 'PATCH', body: { [field]: value } });
       busy = false;
       await load();
-      showToast(field === 'status' ? 'Статус сохранён.' : 'Приоритет сохранён.');
+      showToast(stateSavedMessage(field));
     } catch (error) {
       control.value = item[field];
       if (error.status === 401) expireSession();
