@@ -1,12 +1,12 @@
 import { withUser } from './db.js';
 import { fail } from './planner-errors.js';
-import { taskFields, taskJoin } from './task-routes.js';
+import { taskFields, taskJoin, deadlineOrder, overdueCondition, PAGE_SIZE } from './task-routes.js';
 import { isUuid, TASK_PRIORITIES, TASK_STATUSES } from '../src/validation.js';
 
 export const DEADLINE_FILTERS = {
   today: `(t.due_at AT TIME ZONE p.timezone)::date = (now() AT TIME ZONE p.timezone)::date`,
   week: `t.due_at >= now() AND t.due_at <= ((now() AT TIME ZONE p.timezone) + interval '7 days') AT TIME ZONE p.timezone`,
-  overdue: `t.due_at < now() AND t.status <> 'done'`,
+  overdue: overdueCondition,
 };
 
 export function readPage(query, allowed) {
@@ -62,7 +62,7 @@ export function mountTaskSearch(router, pool) {
       if (query.deadline) conditions.push(DEADLINE_FILTERS[query.deadline]);
       const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
       const order = {
-        due: 't.due_at ASC, t.id ASC',
+        due: deadlineOrder,
         priority:
           "CASE t.priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, t.due_at ASC, t.id ASC",
         created: 't.created_at DESC, t.id ASC',
@@ -73,14 +73,14 @@ export function mountTaskSearch(router, pool) {
       const tasks = (
         await client.query(
           `SELECT ${taskFields} ${taskJoin} ${where}
-        ORDER BY ${order} LIMIT 20 OFFSET $${params.length + 1}`,
-          [...params, (page - 1) * 20],
+        ORDER BY ${order} LIMIT ${PAGE_SIZE} OFFSET $${params.length + 1}`,
+          [...params, (page - 1) * PAGE_SIZE],
         )
       ).rows;
       const profile = (
         await client.query('SELECT timezone FROM profiles WHERE id=$1', [req.session.userId])
       ).rows[0];
-      return { tasks, total, page, page_size: 20, timezone: profile.timezone };
+      return { tasks, total, page, page_size: PAGE_SIZE, timezone: profile.timezone };
     });
     res.json(result);
   });
