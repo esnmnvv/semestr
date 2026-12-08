@@ -54,8 +54,13 @@ export function tasksView(data, subjects, timezone, filters = {}) {
     <div class="collection-footnote">${icon('globe-2')} Сроки и фильтры учитывают твой часовой пояс: ${escape(timezoneLabel(timezone))}.</div>`;
 }
 
-export function taskDetailView(task, fromCalendar) {
-  return `<a class="back-link" href="#/${fromCalendar ? 'calendar' : 'tasks'}">${icon('arrow-left')} ${fromCalendar ? 'К календарю' : 'Все задания'}</a><div class="page-heading planner-heading task-detail-heading"><div><span class="subject-inline">${colorMark(task.subject_color)} ${escape(task.subject_name)}</span><h1>${escape(task.title)}</h1></div><div class="detail-actions"><button class="btn btn-outline" data-planner-action="edit-task" data-id="${task.id}">${icon('pencil')} Изменить</button><button class="icon-button danger-icon" data-planner-action="delete-task" data-id="${task.id}" aria-label="Удалить задание">${icon('trash-2')}</button></div></div>
+const backLinks = {
+  tasks: 'Все задания',
+  calendar: 'К календарю',
+  notifications: 'К уведомлениям',
+};
+export function taskDetailView(task, origin = 'tasks') {
+  return `<a class="back-link" href="#/${origin}">${icon('arrow-left')} ${backLinks[origin]}</a><div class="page-heading planner-heading task-detail-heading"><div><span class="subject-inline">${colorMark(task.subject_color)} ${escape(task.subject_name)}</span><h1>${escape(task.title)}</h1></div><div class="detail-actions"><button class="btn btn-outline" data-planner-action="edit-task" data-id="${task.id}">${icon('pencil')} Изменить</button><button class="icon-button danger-icon" data-planner-action="delete-task" data-id="${task.id}" aria-label="Удалить задание">${icon('trash-2')}</button></div></div>
     ${taskStateControls(task)}${taskStateNotes(task)}
     <div class="task-detail-grid"><section class="description-panel"><h2>Что нужно сделать</h2>${task.description ? `<p class="task-description">${escape(task.description)}</p>` : `<div class="description-empty"><p>Описание пока не добавлено.</p><button class="btn btn-text" data-planner-action="edit-task" data-id="${task.id}">Добавить детали</button></div>`}</section><aside class="task-facts"><div class="deadline-block"><span>${icon('calendar-days')} Срок сдачи</span><strong>${dateText(task.due_at, task.timezone)}</strong><div>${escape(task.due_time)} <span>${escape(timezoneLabel(task.timezone))}</span></div></div><dl><dt>Предмет</dt><dd>${escape(task.subject_name)}</dd><dt>Преподаватель</dt><dd>${escape(task.teacher)}</dd><dt>Добавлено</dt><dd>${dateText(task.created_at, task.timezone)}</dd></dl></aside></div>`;
 }

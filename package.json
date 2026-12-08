@@ -14,7 +14,7 @@
     "db:stop": "node scripts/local-postgres.js stop",
     "db:migrate": "node --import=./scripts/load-env.js scripts/migrate.js",
     "test": "node --test tests/validation.test.js tests/password.test.js tests/task-options.test.js",
-    "test:api": "node --import=./scripts/load-env.js --test tests/api.test.js tests/planner-api.test.js tests/workflow-api.test.js",
+    "test:api": "node --import=./scripts/load-env.js --test tests/api.test.js tests/planner-api.test.js tests/workflow-api.test.js tests/notifications-api.test.js",
     "test:e2e": "playwright test",
     "format": "prettier --write src server scripts tests *.js *.json *.html *.md docs/*.md"
   },

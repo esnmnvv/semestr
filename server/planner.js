@@ -11,6 +11,7 @@ import { mountTaskSearch, readPage } from './task-search.js';
 import { mountSubjectRoutes, SUBJECT_HAS_TASKS } from './subject-routes.js';
 import { mountTaskState } from './task-state.js';
 import { mountDashboard } from './dashboard.js';
+import { mountNotifications } from './notifications.js';
 import { fail } from './planner-errors.js';
 import { validateDeadline, isUuid } from '../src/validation.js';
 
@@ -95,6 +96,7 @@ export function plannerRouter(pool, requireUser) {
   mountTaskSearch(router, pool);
   mountTaskRoutes(router, pool);
   mountTaskState(router, pool);
+  mountNotifications(router, pool);
   router.use((error, _req, res, next) => {
     if (error.plannerStatus)
       return res.status(error.plannerStatus).json({ message: error.message, errors: error.errors });

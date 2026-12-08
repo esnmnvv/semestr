@@ -14,13 +14,24 @@ import { calendarView, moveMonth } from './schedule-views.js';
 import { dashboardView } from './dashboard-view.js';
 import { subjectForm, subjectsView } from './subject-views.js';
 import { stateSavedMessage } from './task-state.js';
+import { notificationsView } from './notifications-view.js';
 
-export function createPlanner({ root, getUser, drawIcons, showToast, go, expireSession }) {
+export function createPlanner({
+  root,
+  getUser,
+  drawIcons,
+  showToast,
+  go,
+  expireSession,
+  onUnread = () => {},
+  checkReminders = async () => {},
+}) {
   let activeRoute = '',
     version = 0,
     warningVersion = 0,
     page = 1;
   let dashboardPage = 1;
+  let notificationsPage = 1;
   let calendarQuery = { page: 1 };
   let calendarData;
   const defaultFilters = () => ({
@@ -45,9 +56,11 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     warningTimer,
     warnedValue = '';
   const values = (form) => Object.fromEntries(new FormData(form));
-  const taskRoute = /^(?:calendar\/)?tasks\/([0-9a-f-]+)$/i;
+  const taskRoute = /^(?:(calendar|notifications)\/)?tasks\/([0-9a-f-]+)$/i;
+  const taskOrigin = (route) => taskRoute.exec(route)?.[1] || 'tasks';
   const isRoute = (value) =>
-    ['home', 'calendar', 'subjects', 'tasks'].includes(value) || taskRoute.test(value);
+    ['home', 'calendar', 'subjects', 'tasks', 'notifications'].includes(value) ||
+    taskRoute.test(value);
   const isDirty = () =>
     !!(
       dialog?.open &&
@@ -124,11 +137,15 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     if (!output) return;
     output.innerHTML = loadingView();
     try {
-      const taskId = taskRoute.exec(route)?.[1];
+      const taskId = taskRoute.exec(route)?.[2];
       let path;
       if (route === 'home') path = `/dashboard?page=${dashboardPage}`;
       if (route === 'calendar') path = `/calendar?${new URLSearchParams(calendarQuery)}`;
       if (route === 'tasks') path = `/tasks?${listQuery()}`;
+      if (route === 'notifications') {
+        await checkReminders();
+        path = `/notifications?page=${notificationsPage}`;
+      }
       if (taskId) path = `/tasks/${taskId}`;
       const [subjectData, data] = await Promise.all([
         request('/subjects'),
@@ -145,6 +162,10 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
         calendarData = data;
         calendarQuery.page = data.page;
         markup = calendarView(data, newSubjects.length);
+      } else if (route === 'notifications') {
+        notificationsPage = data.page;
+        onUnread(data.unread);
+        markup = notificationsView(data);
       } else if (route === 'tasks') {
         let taskData = data;
         if (!taskData.tasks.length && page > 1) {
@@ -156,7 +177,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
         markup = tasksView(taskData, newSubjects, taskData.timezone || getUser().timezone, filters);
       } else {
         detail = data.task;
-        markup = taskDetailView(detail, route.startsWith('calendar/'));
+        markup = taskDetailView(detail, taskOrigin(route));
       }
       if (current !== version || !output.isConnected) return;
       subjects = newSubjects;
@@ -174,6 +195,31 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       drawIcons();
     }
   }
+  // Нажатие на уведомление отмечает его прочитанным и открывает карточку задания.
+  root.addEventListener('click', async (event) => {
+    const link = event.target.closest('[data-notification]');
+    if (!link) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (busy) return;
+    busy = true;
+    try {
+      const result = await request(`/notifications/${link.dataset.notification}/read`, {
+        method: 'PATCH',
+        body: {},
+      });
+      onUnread(result.unread);
+    } catch (error) {
+      if (error.status === 401) {
+        busy = false;
+        expireSession();
+        return;
+      }
+    } finally {
+      busy = false;
+    }
+    go(`notifications/tasks/${link.dataset.task}`);
+  });
   root.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-planner-action]');
     if (!button) return;
@@ -191,6 +237,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     if (action === 'next-page' || action === 'previous-page') {
       const step = action === 'next-page' ? 1 : -1;
       if (activeRoute === 'home') dashboardPage += step;
+      else if (activeRoute === 'notifications') notificationsPage += step;
       else if (activeRoute === 'calendar')
         calendarQuery = {
           month: calendarData.month,
@@ -357,8 +404,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
         });
       busy = false;
       close(true);
-      if (type === 'delete-task' && taskRoute.test(activeRoute))
-        go(activeRoute.startsWith('calendar/') ? 'calendar' : 'tasks');
+      if (type === 'delete-task' && taskRoute.test(activeRoute)) go(taskOrigin(activeRoute));
       else await load();
       showToast(
         type.startsWith('delete-')
@@ -390,6 +436,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       page = 1;
       filters = defaultFilters();
       dashboardPage = 1;
+      notificationsPage = 1;
       calendarQuery = { page: 1 };
     },
   };
