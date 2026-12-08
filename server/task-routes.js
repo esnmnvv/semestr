@@ -14,6 +14,15 @@ export const taskJoin = `FROM tasks t JOIN subjects s ON s.id = t.subject_id
   JOIN profiles p ON p.id = s.user_id`;
 export const deadlineOrder = 't.due_at ASC, t.id ASC';
 
+export async function tasksByDeadline(client, where, params, limit, offset = 0) {
+  const { rows } = await client.query(
+    `SELECT ${taskFields} ${taskJoin} WHERE ${where}
+    ORDER BY ${deadlineOrder} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, limit, offset],
+  );
+  return rows;
+}
+
 async function deadline(client, body, userId) {
   const profile = (await client.query('SELECT timezone FROM profiles WHERE id = $1', [userId]))
     .rows[0];

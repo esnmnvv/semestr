@@ -33,7 +33,7 @@ test('registration, saved profile, reload, logout and login on real PostgreSQL',
   page.on('pageerror', (error) => errors.push(error.message));
   const email = await register(page);
   await page.screenshot({ path: 'docs/screenshots/overview-desktop.png', fullPage: true });
-  await page.getByRole('link', { name: 'Настроить профиль' }).click();
+  await page.getByRole('link', { name: 'Мой профиль', exact: true }).click();
   await page.getByLabel('Имя', { exact: true }).fill('Алина Новая');
   await page.getByLabel('Часовой пояс', { exact: true }).selectOption('Europe/Moscow');
   await page.getByRole('button', { name: 'Сохранить изменения' }).click();

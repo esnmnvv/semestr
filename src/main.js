@@ -55,7 +55,7 @@ import { setFormErrors, showToast } from './feedback.js';
 import { profileView } from './profile-view.js';
 import { registerText } from './register-view.js';
 import { validateAuth, validateProfile } from './validation.js';
-import { authView, homeView, icon, timezoneLabel, shell } from './views.js';
+import { authView, icon, timezoneLabel, shell } from './views.js';
 
 const icons = {
   Plus,
@@ -163,11 +163,9 @@ function render() {
   clearInterval(clock);
   planner.leave();
   root.innerHTML = user
-    ? planner.isRoute(route)
-      ? shell(user, route.split('/')[0], '<div id="planner-content"></div>')
-      : route === 'profile'
-        ? profileView(user)
-        : homeView(user)
+    ? route === 'profile'
+      ? profileView(user)
+      : shell(user, route.split('/')[0], '<div id="planner-content"></div>')
     : authView(route === 'register' ? 'register' : 'login');
   document.title = `${user ? (route.startsWith('calendar') ? 'Календарь' : route.startsWith('tasks') ? 'Мои задания' : route === 'subjects' ? 'Мои предметы' : route === 'profile' ? 'Мой профиль' : 'Обзор') : route === 'register' ? 'Регистрация' : 'Вход'} — Семестр`;
   drawIcons();
@@ -180,7 +178,7 @@ function render() {
 function navigate() {
   const requested = location.hash.replace('#/', '') || (user ? 'home' : 'login');
   route = user
-    ? ['home', 'profile'].includes(requested) || planner.isRoute(requested)
+    ? requested === 'profile' || planner.isRoute(requested)
       ? requested
       : 'home'
     : requested === 'register'
