@@ -51,6 +51,7 @@ import {
   ShieldCheck,
 } from 'lucide';
 import { request } from './api.js';
+import { setFormErrors, showToast } from './feedback.js';
 import { profileView } from './profile-view.js';
 import { validateAuth, validateProfile } from './validation.js';
 import { authView, homeView, icon, timezoneLabel, shell } from './views.js';
@@ -99,7 +100,6 @@ const root = document.querySelector('#app');
 let user = null;
 let route = '';
 let clock;
-let toastTimer;
 let busy = false;
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('semester-auth') : null;
 const drawIcons = () =>
@@ -117,25 +117,6 @@ const dirty = () => {
     )
   );
 };
-function setErrors(form, errors = {}, message = '') {
-  form.querySelectorAll('.field-error').forEach((element) => {
-    element.textContent = '';
-  });
-  form
-    .querySelectorAll('[aria-invalid]')
-    .forEach((element) => element.removeAttribute('aria-invalid'));
-  for (const [name, text] of Object.entries(errors)) {
-    const element = form.elements.namedItem(name);
-    if (element) {
-      element.setAttribute('aria-invalid', 'true');
-      form.querySelector(`#${name}-error`).textContent = text;
-    }
-  }
-  const alert = form.querySelector('.form-alert');
-  alert.textContent = message;
-  alert.hidden = !message;
-  form.querySelector('[aria-invalid]')?.focus();
-}
 function setBusy(form, value) {
   busy = value;
   form.setAttribute('aria-busy', String(value));
@@ -148,16 +129,6 @@ function setBusy(form, value) {
     submit.innerHTML = submit.dataset.content;
     drawIcons();
   }
-}
-function showToast(message) {
-  const toast = document.querySelector('.toast-message');
-  if (!toast) return;
-  clearTimeout(toastTimer);
-  toast.textContent = message;
-  toast.hidden = false;
-  toastTimer = setTimeout(() => {
-    toast.hidden = true;
-  }, 5000);
 }
 function updateClock() {
   const output = document.querySelector('#local-clock');
@@ -233,7 +204,7 @@ const planner = createPlanner({
     user = null;
     busy = false;
     go('login');
-    setErrors(document.querySelector('form'), {}, 'Сессия завершена. Войдите ещё раз.');
+    setFormErrors(document.querySelector('form'), {}, 'Сессия завершена. Войдите ещё раз.');
   },
 });
 
@@ -245,7 +216,7 @@ root.addEventListener('submit', async (event) => {
   const values = formData(form);
   const auth = form.id === 'auth-form';
   const errors = auth ? validateAuth(values, form.dataset.mode) : validateProfile(values);
-  setErrors(form, errors);
+  setFormErrors(form, errors);
   if (Object.keys(errors).length) return;
   setBusy(form, true);
   try {
@@ -273,10 +244,14 @@ root.addEventListener('submit', async (event) => {
       user = null;
       busy = false;
       go('login');
-      setErrors(document.querySelector('form'), {}, 'Сессия завершена. Войдите в аккаунт ещё раз.');
+      setFormErrors(
+        document.querySelector('form'),
+        {},
+        'Сессия завершена. Войдите в аккаунт ещё раз.',
+      );
       return;
     }
-    setErrors(form, error.errors, error.message);
+    setFormErrors(form, error.errors, error.message);
     setBusy(form, false);
     if (!auth) updateDirtyState();
   }
@@ -374,5 +349,5 @@ try {
   navigate();
 } catch (error) {
   navigate();
-  setErrors(document.querySelector('form'), {}, error.message);
+  setFormErrors(document.querySelector('form'), {}, error.message);
 }

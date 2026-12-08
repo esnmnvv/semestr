@@ -1,4 +1,5 @@
 import { request } from './api.js';
+import { setFormErrors } from './feedback.js';
 import { validateSubject, validateTask, validateDeadline } from './validation.js';
 import { icon, escape } from './views.js';
 import {
@@ -69,20 +70,6 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     version++;
     activeRoute = '';
     close(true);
-  }
-  function errors(form, error = {}) {
-    form.querySelectorAll('.field-error').forEach((node) => (node.textContent = ''));
-    form.querySelectorAll('[aria-invalid]').forEach((node) => node.removeAttribute('aria-invalid'));
-    const alert = form.querySelector('.form-alert');
-    alert.textContent = error.message || '';
-    alert.hidden = !error.message;
-    for (const [name, text] of Object.entries(error.errors || {})) {
-      const field = form.elements.namedItem(name);
-      if (field?.setAttribute) field.setAttribute('aria-invalid', 'true');
-      const label = form.querySelector(`#${name}-error`);
-      if (label) label.textContent = text;
-    }
-    form.querySelector('[aria-invalid]')?.focus();
   }
   function setBusy(form, value) {
     busy = value;
@@ -307,7 +294,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       warningTimer = setTimeout(
         () =>
           updateWarning(form).catch((error) => {
-            if (form.isConnected) errors(form, error);
+            if (form.isConnected) setFormErrors(form, error.errors, error.message);
           }),
         300,
       );
@@ -332,7 +319,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
         : form.id === 'task-form'
           ? validateTask(body)
           : {};
-    errors(form, { errors: validation });
+    setFormErrors(form, validation);
     if (Object.keys(validation).length) return;
     const type = kind,
       item = record;
@@ -382,7 +369,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       }
       if (form.isConnected) {
         setBusy(form, false);
-        errors(form, error);
+        setFormErrors(form, error.errors, error.message);
       } else busy = false;
     }
   });

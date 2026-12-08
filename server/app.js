@@ -1,6 +1,7 @@
 import express from 'express';
 import { plannerRouter } from './planner.js';
 import { mountAccountRoutes } from './account.js';
+import { respondToRequestError } from './request-errors.js';
 import session from 'express-session';
 import pgSession from 'connect-pg-simple';
 import { rateLimit } from 'express-rate-limit';
@@ -148,16 +149,6 @@ export async function createApp({
   await mountAccountRoutes(app, { pool, authLimiter, establishSession, requireUser, production });
   app.use('/api', plannerRouter(pool, requireUser));
   app.use('/api', (_req, res) => res.status(404).json({ message: 'Страница не найдена.' }));
-  app.use((error, _req, res, next) => {
-    if (res.headersSent) return next(error);
-    if (error.type === 'entity.too.large' || error.type === 'entity.parse.failed')
-      return res
-        .status(400)
-        .json({ message: 'Не удалось прочитать запрос. Проверьте введённые данные.' });
-    console.error('Request failed:', error.code || error.name);
-    res.status(503).json({
-      message: 'Не удалось связаться с базой данных. Ваши поля сохранены — попробуйте ещё раз.',
-    });
-  });
+  app.use(respondToRequestError);
   return app;
 }

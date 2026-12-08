@@ -26,9 +26,8 @@ if (production) {
   app.use(vite.middlewares);
 }
 const port = Number(process.env.PORT || 5173);
-const server = app.listen(port, '127.0.0.1', () =>
-  console.log(`Семестр: http://localhost:${port}`),
-);
+const host = process.env.APP_HOST || '127.0.0.1';
+const server = app.listen(port, host, () => console.log(`Семестр: ${host}:${port}`));
 async function shutdown() {
   server.close();
   await vite?.close();
