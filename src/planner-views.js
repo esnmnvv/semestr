@@ -1,5 +1,6 @@
 import { escape, icon, timezoneLabel } from './views.js';
 import { TASK_STATUSES, TASK_PRIORITIES } from './validation.js';
+import { overdueLabel, taskStateControls, taskStateNotes } from './task-state.js';
 import { options, taskFilters } from './task-filters.js';
 import { subjectBlockedText } from './subject-views.js';
 
@@ -35,12 +36,6 @@ export function pagination(total, page, size, label) {
   return `<nav class="planner-pagination" aria-label="${label}"><button class="btn btn-outline" data-planner-action="previous-page" ${page <= 1 ? 'disabled' : ''}>${icon('chevron-left')} Назад</button><span>${page} из ${lastPage}</span><button class="btn btn-outline" data-planner-action="next-page" ${page >= lastPage ? 'disabled' : ''}>Далее ${icon('chevron-right')}</button></nav>`;
 }
 
-function taskStateControls(task) {
-  return `<div class="task-state-controls">
-    <select class="state-select status-${task.status}" aria-label="Статус задания ${escape(task.title)}" data-task-state="status" data-id="${task.id}">${options(TASK_STATUSES, task.status)}</select>
-    <select class="state-select priority-${task.priority}" aria-label="Приоритет задания ${escape(task.title)}" data-task-state="priority" data-id="${task.id}">${options(TASK_PRIORITIES, task.priority)}</select>
-  </div>`;
-}
 export function tasksView(data, subjects, timezone, filters = {}) {
   const filtered = ['q', 'subject', 'status', 'priority', 'deadline'].some((key) => filters[key]);
   const orderLabel = { due: 'По сроку сдачи', priority: 'По приоритету', created: 'Сначала новые' }[
@@ -50,7 +45,7 @@ export function tasksView(data, subjects, timezone, filters = {}) {
     ${taskFilters(subjects, filters)}
     ${
       data.total
-        ? `<div class="collection-meta" aria-live="polite"><span>${filtered ? 'Найдено: ' : ''}${plural(data.total)}</span><span>${icon('arrow-down-wide-narrow')} ${orderLabel}</span></div><div class="task-list"><div class="task-list-labels"><span>Задание, статус и приоритет</span><span>Сдать до</span><span></span></div>${data.tasks.map((task) => `<article class="task-row ${task.is_overdue ? 'task-overdue' : ''}"><span class="task-color">${colorMark(task.subject_color)}</span><div class="task-row-main"><a href="#/tasks/${task.id}" class="task-title">${escape(task.title)}</a><p>${escape(task.subject_name)}</p>${taskStateControls(task)}</div><div class="task-due"><span>${dateText(task.due_at, timezone, { month: 'short' })}</span><small>${escape(task.due_time)}</small>${task.is_overdue ? '<strong class="overdue-label">Просрочено</strong>' : ''}</div><div class="card-actions"><button class="icon-button" data-planner-action="edit-task" data-id="${task.id}" aria-label="Изменить задание ${escape(task.title)}">${icon('pencil')}</button><button class="icon-button" data-planner-action="delete-task" data-id="${task.id}" aria-label="Удалить задание ${escape(task.title)}">${icon('trash-2')}</button></div></article>`).join('')}</div>
+        ? `<div class="collection-meta" aria-live="polite"><span>${filtered ? 'Найдено: ' : ''}${plural(data.total)}</span><span>${icon('arrow-down-wide-narrow')} ${orderLabel}</span></div><div class="task-list"><div class="task-list-labels"><span>Задание, статус и приоритет</span><span>Сдать до</span><span></span></div>${data.tasks.map((task) => `<article class="task-row ${task.is_overdue ? 'task-overdue' : ''}"><span class="task-color">${colorMark(task.subject_color)}</span><div class="task-row-main"><a href="#/tasks/${task.id}" class="task-title">${escape(task.title)}</a><p>${escape(task.subject_name)}</p>${taskStateControls(task)}</div><div class="task-due"><span>${dateText(task.due_at, timezone, { month: 'short' })}</span><small>${escape(task.due_time)}</small>${overdueLabel(task)}</div><div class="card-actions"><button class="icon-button" data-planner-action="edit-task" data-id="${task.id}" aria-label="Изменить задание ${escape(task.title)}">${icon('pencil')}</button><button class="icon-button" data-planner-action="delete-task" data-id="${task.id}" aria-label="Удалить задание ${escape(task.title)}">${icon('trash-2')}</button></div></article>`).join('')}</div>
       ${pagination(data.total, data.page, data.page_size, 'Страницы заданий')}`
         : filtered
           ? `<div class="planner-empty"><span class="empty-symbol">${icon('notebook-pen')}</span><h2>Ничего не нашлось</h2><p>Попробуй другое название или убери часть фильтров.</p><button type="button" class="btn btn-primary" data-planner-action="reset-filters">Сбросить фильтры</button></div>`
@@ -61,7 +56,7 @@ export function tasksView(data, subjects, timezone, filters = {}) {
 
 export function taskDetailView(task, fromCalendar) {
   return `<a class="back-link" href="#/${fromCalendar ? 'calendar' : 'tasks'}">${icon('arrow-left')} ${fromCalendar ? 'К календарю' : 'Все задания'}</a><div class="page-heading planner-heading task-detail-heading"><div><span class="subject-inline">${colorMark(task.subject_color)} ${escape(task.subject_name)}</span><h1>${escape(task.title)}</h1></div><div class="detail-actions"><button class="btn btn-outline" data-planner-action="edit-task" data-id="${task.id}">${icon('pencil')} Изменить</button><button class="icon-button danger-icon" data-planner-action="delete-task" data-id="${task.id}" aria-label="Удалить задание">${icon('trash-2')}</button></div></div>
-    ${taskStateControls(task)}${task.is_overdue ? '<p class="detail-overdue overdue-label">Срок прошёл — задание ещё не завершено</p>' : ''}${task.completed_at ? `<p class="completed-note">Завершено ${dateText(task.completed_at, task.timezone, { hour: '2-digit', minute: '2-digit' })}</p>` : ''}
+    ${taskStateControls(task)}${taskStateNotes(task)}
     <div class="task-detail-grid"><section class="description-panel"><h2>Что нужно сделать</h2>${task.description ? `<p class="task-description">${escape(task.description)}</p>` : `<div class="description-empty"><p>Описание пока не добавлено.</p><button class="btn btn-text" data-planner-action="edit-task" data-id="${task.id}">Добавить детали</button></div>`}</section><aside class="task-facts"><div class="deadline-block"><span>${icon('calendar-days')} Срок сдачи</span><strong>${dateText(task.due_at, task.timezone)}</strong><div>${escape(task.due_time)} <span>${escape(timezoneLabel(task.timezone))}</span></div></div><dl><dt>Предмет</dt><dd>${escape(task.subject_name)}</dd><dt>Преподаватель</dt><dd>${escape(task.teacher)}</dd><dt>Добавлено</dt><dd>${dateText(task.created_at, task.timezone)}</dd></dl></aside></div>`;
 }
 
