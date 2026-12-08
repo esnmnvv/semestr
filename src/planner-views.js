@@ -1,6 +1,7 @@
 import { escape, icon, timezoneLabel } from './views.js';
-import { SUBJECT_COLORS, TASK_STATUSES, TASK_PRIORITIES } from './validation.js';
+import { TASK_STATUSES, TASK_PRIORITIES } from './validation.js';
 import { options, taskFilters } from './task-filters.js';
+import { subjectBlockedText } from './subject-views.js';
 
 export const colorMark = (color, className = 'color-dot') =>
   `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="${/^#[0-9a-fA-F]{6}$/.test(color) ? color : '#4263EB'}"/></svg>`;
@@ -16,12 +17,12 @@ export const dateText = (date, timezone, options = {}) =>
     timeZone: timezone,
     ...options,
   }).format(new Date(date));
-const fieldError = (name) =>
+export const fieldError = (name) =>
   `<span id="${name}-error" class="field-error" aria-live="polite"></span>`;
-const input = (name, label, value, extra = '') =>
+export const input = (name, label, value, extra = '') =>
   `<div class="field"><label for="${name}">${label}</label><input class="form-control" id="${name}" name="${name}" value="${escape(value)}" aria-describedby="${name}-error" ${extra}>${fieldError(name)}</div>`;
-const alertBox = '<div class="form-alert" role="alert" hidden></div>';
-const saveFooter = (label) =>
+export const alertBox = '<div class="form-alert" role="alert" hidden></div>';
+export const saveFooter = (label) =>
   `<div class="dialog-footer"><button type="button" class="btn btn-text" data-planner-action="close-dialog">Отменить</button><button type="submit" class="btn btn-primary">${label}</button></div>`;
 export const loadingView = () =>
   `<div class="planner-loading" role="status">Загружаем твой план…</div>`;
@@ -32,22 +33,6 @@ export function pagination(total, page, size, label) {
   const lastPage = Math.ceil(total / size);
   if (lastPage <= 1) return '';
   return `<nav class="planner-pagination" aria-label="${label}"><button class="btn btn-outline" data-planner-action="previous-page" ${page <= 1 ? 'disabled' : ''}>${icon('chevron-left')} Назад</button><span>${page} из ${lastPage}</span><button class="btn btn-outline" data-planner-action="next-page" ${page >= lastPage ? 'disabled' : ''}>Далее ${icon('chevron-right')}</button></nav>`;
-}
-
-export function subjectsView(subjects) {
-  return `<div class="page-heading planner-heading"><div><h1>Мои предметы</h1><p>Всё, что изучаешь в этом семестре.</p></div><button class="btn btn-primary" data-planner-action="new-subject">${icon('plus')} Добавить предмет</button></div>
-    ${
-      subjects.length
-        ? `<div class="collection-meta"><span>${plural(subjects.length, ['предмет', 'предмета', 'предметов'])}</span><span>Твой учебный набор</span></div><div class="subject-grid">${subjects
-            .map(
-              (subject) => `<article class="subject-card">
-      <div class="subject-card-top"><span class="subject-book">${colorMark(subject.color, 'subject-color-block')}${icon('book-open')}</span><div class="card-actions"><button class="icon-button" data-planner-action="edit-subject" data-id="${subject.id}" aria-label="Изменить предмет ${escape(subject.name)}">${icon('pencil')}</button><button class="icon-button" data-planner-action="delete-subject" data-id="${subject.id}" aria-label="Удалить предмет ${escape(subject.name)}">${icon('trash-2')}</button></div></div>
-      <h2>${escape(subject.name)}</h2><p class="subject-teacher">${icon('user-round')}<span>${escape(subject.teacher)}</span></p><div class="subject-card-footer"><span>${plural(subject.task_count)}</span><button type="button" data-planner-action="new-task" data-subject="${subject.id}" class="subject-task-button" aria-label="Добавить задание по предмету ${escape(subject.name)}">${icon('plus')} Задание</button></div></article>`,
-            )
-            .join('')}</div>`
-        : `<div class="planner-empty"><span class="empty-symbol">${icon('library-big')}</span><h2>Сначала — твои предметы</h2><p>Добавь название и преподавателя.<br>Потом к предмету можно будет прикреплять задания.</p><button class="btn btn-primary" data-planner-action="new-subject">${icon('plus')} Добавить первый предмет</button></div>`
-    }
-    <div class="collection-footnote">${icon('info')} Цвет помогает узнавать предметы в списке заданий.</div>`;
 }
 
 function taskStateControls(task) {
@@ -80,13 +65,6 @@ export function taskDetailView(task, fromCalendar) {
     <div class="task-detail-grid"><section class="description-panel"><h2>Что нужно сделать</h2>${task.description ? `<p class="task-description">${escape(task.description)}</p>` : `<div class="description-empty"><p>Описание пока не добавлено.</p><button class="btn btn-text" data-planner-action="edit-task" data-id="${task.id}">Добавить детали</button></div>`}</section><aside class="task-facts"><div class="deadline-block"><span>${icon('calendar-days')} Срок сдачи</span><strong>${dateText(task.due_at, task.timezone)}</strong><div>${escape(task.due_time)} <span>${escape(timezoneLabel(task.timezone))}</span></div></div><dl><dt>Предмет</dt><dd>${escape(task.subject_name)}</dd><dt>Преподаватель</dt><dd>${escape(task.teacher)}</dd><dt>Добавлено</dt><dd>${dateText(task.created_at, task.timezone)}</dd></dl></aside></div>`;
 }
 
-export function subjectForm(subject) {
-  const colors = [...SUBJECT_COLORS];
-  const color = subject?.color || colors[0].value;
-  if (!colors.some((c) => c.value.toLowerCase() === color.toLowerCase()))
-    colors.push({ value: color, label: 'Текущий цвет' });
-  return `<form id="subject-form" novalidate>${alertBox}${input('name', 'Название предмета', subject?.name || '', 'placeholder="Например, Базы данных" required')}${input('teacher', 'Преподаватель', subject?.teacher || '', 'placeholder="Имя и фамилия преподавателя" required')}<fieldset class="color-field"><legend>Цвет предмета</legend><div class="color-choices">${colors.map((c) => `<label class="color-choice"><input type="radio" name="color" value="${c.value}" ${c.value.toLowerCase() === color.toLowerCase() ? 'checked' : ''}><span>${colorMark(c.value)}</span><span class="visually-hidden">${c.label}</span></label>`).join('')}</div>${fieldError('color')}<p class="field-help">Один цвет для предмета и всех его заданий.</p></fieldset>${saveFooter(subject ? 'Сохранить изменения' : 'Добавить предмет')}</form>`;
-}
 export function taskForm(task, subjects, timezone, { selectedSubject, dueDate } = {}) {
   return `<form id="task-form" novalidate>${alertBox}${input('title', 'Название задания', task?.title || '', 'placeholder="Например, Лабораторная № 2" required')}
     <div class="field"><label for="subject_id">Предмет</label><select class="form-select" id="subject_id" name="subject_id" required aria-describedby="subject_id-error"><option value="">Выбери предмет</option>${subjects.map((s) => `<option value="${s.id}" ${s.id === (task?.subject_id || selectedSubject || (subjects.length === 1 ? subjects[0].id : '')) ? 'selected' : ''}>${escape(s.name)}</option>`).join('')}</select>${fieldError('subject_id')}</div>
@@ -98,5 +76,5 @@ export function taskForm(task, subjects, timezone, { selectedSubject, dueDate } 
 }
 export function deleteForm(kind, record) {
   const blocked = kind === 'subject' && record.task_count > 0;
-  return `<form id="delete-form">${alertBox}<div class="delete-symbol">${icon(blocked ? 'lock-keyhole' : 'trash-2')}</div><p class="delete-description">${blocked ? `У предмета «${escape(record.name)}» есть ${plural(record.task_count)}. Сначала перенеси задания в другой свой предмет или удали их.` : `Удалить ${kind === 'task' ? 'задание' : 'предмет'} «${escape(record.title || record.name)}»? Восстановить его не получится.`}</p><div class="dialog-footer"><button type="button" class="btn btn-outline" data-planner-action="close-dialog">${blocked ? 'Понятно' : 'Отменить'}</button>${blocked ? '<a class="btn btn-primary" href="#/tasks">К заданиям</a>' : '<button type="submit" class="btn btn-danger">Удалить</button>'}</div></form>`;
+  return `<form id="delete-form">${alertBox}<div class="delete-symbol">${icon(blocked ? 'lock-keyhole' : 'trash-2')}</div><p class="delete-description">${blocked ? subjectBlockedText(record) : `Удалить ${kind === 'task' ? 'задание' : 'предмет'} «${escape(record.title || record.name)}»? Восстановить его не получится.`}</p><div class="dialog-footer"><button type="button" class="btn btn-outline" data-planner-action="close-dialog">${blocked ? 'Понятно' : 'Отменить'}</button>${blocked ? '<a class="btn btn-primary" href="#/tasks">К заданиям</a>' : '<button type="submit" class="btn btn-danger">Удалить</button>'}</div></form>`;
 }

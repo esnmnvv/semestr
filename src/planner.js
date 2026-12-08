@@ -3,16 +3,15 @@ import { setFormErrors } from './feedback.js';
 import { validateSubject, validateTask, validateDeadline } from './validation.js';
 import { icon, escape } from './views.js';
 import {
-  subjectsView,
   tasksView,
   taskDetailView,
-  subjectForm,
   taskForm,
   deleteForm,
   loadingView,
   errorView,
 } from './planner-views.js';
 import { calendarView, moveMonth } from './schedule-views.js';
+import { subjectForm, subjectsView } from './subject-views.js';
 
 export function createPlanner({ root, getUser, drawIcons, showToast, go, expireSession }) {
   let activeRoute = '',
