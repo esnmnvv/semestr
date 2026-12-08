@@ -1,9 +1,25 @@
 import { Router } from 'express';
 import { withUser } from './db.js';
-import { getTask, mountTaskRoutes } from './task-routes.js';
-import { mountTaskSearch } from './task-search.js';
+import {
+  getTask,
+  mountTaskRoutes,
+  taskFields,
+  taskJoin,
+  deadlineOrder,
+  PAGE_SIZE,
+} from './task-routes.js';
+import { mountTaskSearch, readPage } from './task-search.js';
 import { checkBody, fail } from './planner-errors.js';
-import { validateSubject, validateTaskState, isUuid } from '../src/validation.js';
+import { validateSubject, validateDeadline, validateTaskState, isUuid } from '../src/validation.js';
+
+async function tasksByDeadline(client, where, params, limit, offset = 0) {
+  const { rows } = await client.query(
+    `SELECT ${taskFields} ${taskJoin} WHERE ${where}
+    ORDER BY ${deadlineOrder} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, limit, offset],
+  );
+  return rows;
+}
 
 export { DEADLINE_FILTERS } from './task-search.js';
 
@@ -13,6 +29,73 @@ export function plannerRouter(pool, requireUser) {
   router.param('id', (req, _res, next, id) => {
     if (!isUuid(id)) return next(fail(404, 'Запись не найдена.'));
     next();
+  });
+  router.get('/calendar', async (req, res) => {
+    const requestedPage = readPage(req.query, ['month', 'day', 'page']);
+    const { month, day } = req.query;
+    if (
+      (month !== undefined && validateDeadline({ due_date: `${month}-01` }).due_date) ||
+      (day !== undefined &&
+        (validateDeadline({ due_date: day }).due_date || day.slice(0, 7) !== month))
+    )
+      throw fail(422, 'Выберите существующий месяц и день в этом месяце.');
+
+    const data = await withUser(
+      pool,
+      req.session.userId,
+      async (client) => {
+        const profile = (
+          await client.query(
+            `SELECT timezone, to_char(now() AT TIME ZONE timezone, 'YYYY-MM-DD') AS today
+            FROM profiles WHERE id = $1`,
+            [req.session.userId],
+          )
+        ).rows[0];
+        if (!profile) throw fail(401, 'Войдите в аккаунт ещё раз.');
+        const { today, timezone } = profile;
+        const selectedMonth = month ?? today.slice(0, 7);
+        const selectedDay =
+          day ?? (today.startsWith(selectedMonth) ? today : `${selectedMonth}-01`);
+        const localDate = '(t.due_at AT TIME ZONE $2)::date';
+        const { rows: days } = await client.query(
+          `WITH month_tasks AS (
+            SELECT t.id, t.title, ${localDate} AS local_date,
+              row_number() OVER (PARTITION BY ${localDate} ORDER BY ${deadlineOrder}) AS position
+            ${taskJoin}
+            WHERE ${localDate} >= $1::date AND ${localDate} < $1::date + interval '1 month'
+          )
+          SELECT to_char(local_date, 'YYYY-MM-DD') AS date, count(*)::int AS total,
+            json_agg(json_build_object('id', id, 'title', title) ORDER BY position)
+              FILTER (WHERE position <= 2) AS previews
+          FROM month_tasks GROUP BY local_date ORDER BY local_date`,
+          [`${selectedMonth}-01`, timezone],
+        );
+        const total = days.find((item) => item.date === selectedDay)?.total ?? 0;
+        const page = Math.min(requestedPage, Math.ceil(total / PAGE_SIZE) || 1);
+        const tasks = total
+          ? await tasksByDeadline(
+              client,
+              `${localDate} = $1::date`,
+              [selectedDay, timezone],
+              PAGE_SIZE,
+              (page - 1) * PAGE_SIZE,
+            )
+          : [];
+        return {
+          month: selectedMonth,
+          day: selectedDay,
+          today,
+          timezone,
+          days,
+          tasks,
+          total,
+          page,
+          page_size: PAGE_SIZE,
+        };
+      },
+      { readOnlySnapshot: true },
+    );
+    res.json(data);
   });
   router.get('/subjects', async (req, res) => {
     const subjects = await withUser(

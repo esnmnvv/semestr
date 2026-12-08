@@ -11,12 +11,15 @@ import {
   loadingView,
   errorView,
 } from './planner-views.js';
+import { calendarView, moveMonth } from './schedule-views.js';
 
 export function createPlanner({ root, getUser, drawIcons, showToast, go, expireSession }) {
   let activeRoute = '',
     version = 0,
     warningVersion = 0,
     page = 1;
+  let calendarQuery = { page: 1 };
+  let calendarData;
   const defaultFilters = () => ({
     q: '',
     subject: '',
@@ -39,8 +42,9 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     warningTimer,
     warnedValue = '';
   const values = (form) => Object.fromEntries(new FormData(form));
+  const taskRoute = /^(?:calendar\/)?tasks\/([0-9a-f-]+)$/i;
   const isRoute = (value) =>
-    value === 'subjects' || value === 'tasks' || /^tasks\/[0-9a-f-]+$/i.test(value);
+    ['calendar', 'subjects', 'tasks'].includes(value) || taskRoute.test(value);
   const isDirty = () =>
     !!(
       dialog?.open &&
@@ -124,40 +128,48 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     warnedValue = result.is_past ? `${body.due_date} ${body.due_time}` : '';
     return result;
   }
-  async function load(route = activeRoute) {
+  async function load(route = activeRoute, focusSelector) {
     activeRoute = route;
     const current = ++version;
     const output = root.querySelector('#planner-content');
     if (!output) return;
     output.innerHTML = loadingView();
     try {
-      const subjectData = await request('/subjects');
+      const taskId = taskRoute.exec(route)?.[1];
+      let path;
+      if (route === 'calendar') path = `/calendar?${new URLSearchParams(calendarQuery)}`;
+      if (route === 'tasks') path = `/tasks?${listQuery()}`;
+      if (taskId) path = `/tasks/${taskId}`;
+      const [subjectData, data] = await Promise.all([
+        request('/subjects'),
+        path ? request(path) : null,
+      ]);
+      if (current !== version || !output.isConnected) return;
+      const newSubjects = subjectData.subjects;
       let markup;
-      if (route === 'subjects') markup = subjectsView(subjectData.subjects);
-      else if (route === 'tasks') {
-        let data = await request(`/tasks?${listQuery()}`);
-        if (!data.tasks.length && page > 1) {
+      if (route === 'subjects') markup = subjectsView(newSubjects);
+      else if (route === 'calendar') {
+        calendarData = data;
+        calendarQuery.page = data.page;
+        markup = calendarView(data, newSubjects.length);
+      } else if (route === 'tasks') {
+        let taskData = data;
+        if (!taskData.tasks.length && page > 1) {
           page = Math.max(1, Math.ceil(data.total / 20));
-          data = await request(`/tasks?${listQuery()}`);
+          taskData = await request(`/tasks?${listQuery()}`);
         }
         if (current !== version) return;
-        tasks = data.tasks;
-        markup = tasksView(
-          data,
-          subjectData.subjects,
-          data.timezone || getUser().timezone,
-          filters,
-        );
+        tasks = taskData.tasks;
+        markup = tasksView(taskData, newSubjects, taskData.timezone || getUser().timezone, filters);
       } else {
-        const data = await request(`/tasks/${route.split('/')[1]}`);
-        if (current !== version) return;
         detail = data.task;
-        markup = taskDetailView(detail);
+        markup = taskDetailView(detail, route.startsWith('calendar/'));
       }
       if (current !== version || !output.isConnected) return;
-      subjects = subjectData.subjects;
+      subjects = newSubjects;
       output.innerHTML = markup;
       drawIcons();
+      if (focusSelector) output.querySelector(focusSelector)?.focus();
     } catch (error) {
       if (current !== version || !output.isConnected) return;
       if (error.status === 401) {
@@ -184,8 +196,31 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
       return load();
     }
     if (action === 'next-page' || action === 'previous-page') {
-      page += action === 'next-page' ? 1 : -1;
-      return load();
+      const step = action === 'next-page' ? 1 : -1;
+      if (activeRoute === 'calendar')
+        calendarQuery = {
+          month: calendarData.month,
+          day: calendarData.day,
+          page: calendarData.page + step,
+        };
+      else page += step;
+      const focus = activeRoute === 'calendar' ? '#calendar-day-title' : undefined;
+      return load(activeRoute, focus);
+    }
+    if (action === 'calendar-day') {
+      calendarQuery = { month: calendarData.month, day: button.dataset.date, page: 1 };
+      return load('calendar', '#calendar-day-title');
+    }
+    if (action === 'calendar-prev' || action === 'calendar-next') {
+      calendarQuery = {
+        month: moveMonth(calendarData.month, action === 'calendar-prev' ? -1 : 1),
+        page: 1,
+      };
+      return load('calendar', '#calendar-month');
+    }
+    if (action === 'calendar-today') {
+      calendarQuery = { page: 1 };
+      return load('calendar', '[aria-current="date"]');
     }
     const subject = subjects.find((item) => item.id === id);
     try {
@@ -206,21 +241,25 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
           return;
         }
         button.disabled = true;
-        const expectedRoute = activeRoute;
+        const current = version;
+        const dueDate = activeRoute === 'calendar' ? calendarData.day : undefined;
         const { user: currentUser } = await request('/profile');
-        if (expectedRoute !== activeRoute) return;
+        if (current !== version) return;
         open(
           'Новое задание',
-          taskForm(null, subjects, currentUser.timezone, button.dataset.subject),
+          taskForm(null, subjects, currentUser.timezone, {
+            selectedSubject: button.dataset.subject,
+            dueDate,
+          }),
           'task',
           null,
         );
       }
       if (action === 'edit-task' || action === 'delete-task') {
         button.disabled = true;
-        const expectedRoute = activeRoute;
+        const current = version;
         const task = (await request(`/tasks/${id}`)).task;
-        if (expectedRoute !== activeRoute) return;
+        if (current !== version) return;
         if (action === 'edit-task')
           open('Изменить задание', taskForm(task, subjects, task.timezone), 'task', task);
         else open('Удалить задание?', deleteForm('task', task), 'delete-task', task);
@@ -324,7 +363,8 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
         });
       busy = false;
       close(true);
-      if (type === 'delete-task' && activeRoute.startsWith('tasks/')) go('tasks');
+      if (type === 'delete-task' && taskRoute.test(activeRoute))
+        go(activeRoute.startsWith('calendar/') ? 'calendar' : 'tasks');
       else await load();
       showToast(
         type.startsWith('delete-')
@@ -355,6 +395,7 @@ export function createPlanner({ root, getUser, drawIcons, showToast, go, expireS
     reset: () => {
       page = 1;
       filters = defaultFilters();
+      calendarQuery = { page: 1 };
     },
   };
 }

@@ -2,14 +2,17 @@ import { withUser } from './db.js';
 import { checkBody, fail } from './planner-errors.js';
 import { validateDeadline, validateTask } from '../src/validation.js';
 
+export const PAGE_SIZE = 20;
+export const overdueCondition = "t.due_at < now() AND t.status <> 'done'";
 export const taskFields = `t.id, t.subject_id, t.title, t.description, t.due_at, t.created_at,
   t.updated_at, t.status, t.priority, t.completed_at, t.reminder_revision, s.name AS subject_name, s.teacher, s.color AS subject_color,
   to_char(t.due_at AT TIME ZONE p.timezone, 'YYYY-MM-DD') AS due_date,
   to_char(t.due_at AT TIME ZONE p.timezone, 'HH24:MI') AS due_time,
   p.timezone, (t.due_at < now()) AS is_past,
-  (t.due_at < now() AND t.status <> 'done') AS is_overdue`;
+  (${overdueCondition}) AS is_overdue`;
 export const taskJoin = `FROM tasks t JOIN subjects s ON s.id = t.subject_id
   JOIN profiles p ON p.id = s.user_id`;
+export const deadlineOrder = 't.due_at ASC, t.id ASC';
 
 async function deadline(client, body, userId) {
   const profile = (await client.query('SELECT timezone FROM profiles WHERE id = $1', [userId]))

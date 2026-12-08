@@ -12,10 +12,12 @@ export function makePool(connectionString = process.env.DATABASE_URL) {
 }
 
 // SET LOCAL cannot leak a previous student's identity into a pooled connection.
-export async function withUser(pool, userId, callback) {
+export async function withUser(pool, userId, callback, { readOnlySnapshot = false } = {}) {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query(
+      readOnlySnapshot ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN',
+    );
     await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
     const result = await callback(client);
     await client.query('COMMIT');

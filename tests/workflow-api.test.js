@@ -457,3 +457,99 @@ test('seven days end at the same profile-local clock time across 167/169-hour DS
     }
   }
 });
+
+test('calendar uses the profile timezone at midnight, returns done tasks and excludes foreign records', async () => {
+  const firstTask = await seed({ due_at: '2032-02-28T17:59Z', status: 'done' });
+  const leapDayTask = await seed({ due_at: '2032-02-28T18:00Z' });
+  const marchTask = await seed({ due_at: '2032-02-29T18:00Z' });
+  const foreignTask = await call('/tasks', {
+    method: 'POST',
+    cookie: bob.cookie,
+    body: { subject_id: foreign.id, title: 'Чужая запись', due_date: '2032-02-29' },
+  });
+  assert.equal(foreignTask.status, 201);
+  const bishkek = await call('/calendar?month=2032-02&day=2032-02-29');
+  assert.equal(bishkek.status, 200, JSON.stringify(bishkek.data));
+  assert.equal(bishkek.data.timezone, 'Asia/Bishkek');
+  assert.deepEqual(
+    bishkek.data.days.map(({ date, total }) => [date, total]),
+    [
+      ['2032-02-28', 1],
+      ['2032-02-29', 1],
+    ],
+  );
+  assert.deepEqual(
+    bishkek.data.tasks.map(({ id }) => id),
+    [leapDayTask.id],
+  );
+  assert.equal(bishkek.data.tasks[0].due_time, '00:00');
+  const march = (await call('/calendar?month=2032-03')).data;
+  assert.equal(march.day, '2032-03-01');
+  assert.deepEqual(
+    march.tasks.map(({ id }) => id),
+    [marchTask.id],
+  );
+
+  assert.equal(
+    (await call('/profile', { method: 'PATCH', body: { name: 'Этап 80', timezone: 'UTC' } }))
+      .status,
+    200,
+  );
+  const utc = (await call('/calendar?month=2032-02&day=2032-02-28')).data;
+  assert.deepEqual(
+    utc.days.map(({ date, total }) => [date, total]),
+    [
+      ['2032-02-28', 2],
+      ['2032-02-29', 1],
+    ],
+  );
+  assert.deepEqual(
+    utc.tasks.map(({ id }) => id),
+    [firstTask.id, leapDayTask.id],
+  );
+  assert.equal(utc.tasks[0].status, 'done');
+  assert.equal(utc.tasks[1].due_at, leapDayTask.due_at.toISOString());
+  const today = (await call('/calendar')).data;
+  const { rows } = await pool.query(
+    "SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS today",
+  );
+  assert.equal(today.day, rows[0].today);
+  assert.equal(today.month, today.day.slice(0, 7));
+  assert.equal((await call('/calendar', { cookie: '' })).status, 401);
+});
+
+test('calendar validates civil dates and pages days with more than twenty tasks', async () => {
+  for (const query of [
+    'month=2032-13',
+    'month=0000-01',
+    'month=2032-2',
+    'month=2031-02&day=2031-02-29',
+    'month=2032-02&day=2032-03-01',
+    'month=2032-02&month=2032-03',
+    'page=0',
+    'page=1&page=2',
+    'user=foreign',
+  ])
+    assert.equal((await call('/calendar?' + query)).status, 422, query);
+  await withUser(pool, alice.id, (db) =>
+    db.query(
+      `INSERT INTO tasks (subject_id, title, due_at)
+      SELECT $1, 'Задание ' || n, timestamptz '2032-02-29T00:00Z' + n * interval '1 minute'
+      FROM generate_series(1, 23) n`,
+      [first.id],
+    ),
+  );
+  const path = '/calendar?month=2032-02&day=2032-02-29';
+  const { data: firstDay } = await call(path);
+  assert.equal(firstDay.total, 23);
+  assert.equal(firstDay.tasks.length, 20);
+  assert.deepEqual(
+    firstDay.days[0].previews.map(({ title }) => title),
+    ['Задание 1', 'Задание 2'],
+  );
+  const { data: secondDay } = await call(path + '&page=2');
+  assert.deepEqual(
+    secondDay.tasks.map(({ title }) => title),
+    ['Задание 21', 'Задание 22', 'Задание 23'],
+  );
+});
