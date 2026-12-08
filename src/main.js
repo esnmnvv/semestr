@@ -8,6 +8,7 @@ import '@fontsource/golos-text/latin-600.css';
 import './style.css';
 import './planner.css';
 import './schedule.css';
+import './notifications.css';
 import { createPlanner } from './planner.js';
 import {
   Plus,
@@ -54,6 +55,8 @@ import { request } from './api.js';
 import { setFormErrors, showToast } from './feedback.js';
 import { profileView } from './profile-view.js';
 import { registerText } from './register-view.js';
+import { unreadBadge } from './notifications-view.js';
+import { createReminders } from './reminders.js';
 import { validateAuth, validateProfile } from './validation.js';
 import { authView, icon, timezoneLabel, shell } from './views.js';
 
@@ -102,6 +105,7 @@ let user = null;
 let route = '';
 let clock;
 let busy = false;
+let unread = 0;
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('semester-auth') : null;
 const drawIcons = () =>
   createIcons({ icons, attrs: { 'stroke-width': 1.7, 'aria-hidden': 'true' } });
@@ -118,6 +122,16 @@ const dirty = () => {
     )
   );
 };
+function setUnread(count) {
+  unread = count;
+  document.querySelectorAll('[data-unread-count]').forEach((badge) => {
+    badge.innerHTML = unreadBadge(count);
+    badge.hidden = !count;
+  });
+  const summary = document.querySelector('#unread-summary');
+  if (summary) summary.lastChild.textContent = ` Непрочитанных: ${count}`;
+}
+const reminders = createReminders({ onUnread: setUnread, onExpired: () => refreshSession() });
 function setBusy(form, value) {
   busy = value;
   form.setAttribute('aria-busy', String(value));
@@ -167,8 +181,9 @@ function render() {
       ? profileView(user)
       : shell(user, route.split('/')[0], '<div id="planner-content"></div>')
     : authView(route === 'register' ? 'register' : 'login');
-  document.title = `${user ? (route.startsWith('calendar') ? 'Календарь' : route.startsWith('tasks') ? 'Мои задания' : route === 'subjects' ? 'Мои предметы' : route === 'profile' ? 'Мой профиль' : 'Обзор') : route === 'register' ? 'Регистрация' : 'Вход'} — Семестр`;
+  document.title = `${user ? (route.startsWith('calendar') ? 'Календарь' : route.startsWith('notifications') ? 'Уведомления' : route.startsWith('tasks') ? 'Мои задания' : route === 'subjects' ? 'Мои предметы' : route === 'profile' ? 'Мой профиль' : 'Обзор') : route === 'register' ? 'Регистрация' : 'Вход'} — Семестр`;
   drawIcons();
+  setUnread(unread);
   if (user && planner.isRoute(route)) planner.load(route);
   if (route === 'profile' && user) {
     updateClock();
@@ -199,7 +214,10 @@ const planner = createPlanner({
   drawIcons,
   showToast,
   go,
+  onUnread: setUnread,
+  checkReminders: () => reminders.check(),
   expireSession: () => {
+    reminders.stop();
     user = null;
     busy = false;
     go('login');
@@ -227,6 +245,7 @@ root.addEventListener('submit', async (event) => {
     busy = false;
     if (auth) {
       planner.reset();
+      reminders.start();
       channel?.postMessage('signed-in');
       go('home');
       showToast(form.dataset.mode === 'register' ? registerText.success : 'С возвращением!');
@@ -288,6 +307,8 @@ root.addEventListener('click', async (event) => {
     logout.disabled = true;
     try {
       await request('/auth/logout', { method: 'POST', body: {} });
+      reminders.stop();
+      unread = 0;
       user = null;
       channel?.postMessage('signed-out');
       go('login');
@@ -328,6 +349,8 @@ async function refreshSession() {
   try {
     const data = await request('/auth/session');
     if (user && (!data.user || user.id !== data.user.id)) {
+      reminders.stop();
+      unread = 0;
       user = null;
       go('login');
     }
@@ -337,10 +360,16 @@ async function refreshSession() {
 }
 channel?.addEventListener('message', refreshSession);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refreshSession();
+  if (document.hidden) return;
+  refreshSession();
+  if (user) reminders.check();
+});
+window.addEventListener('online', () => {
+  if (user) reminders.check();
 });
 try {
   user = (await request('/auth/session')).user;
+  if (user) reminders.start();
   navigate();
 } catch (error) {
   navigate();

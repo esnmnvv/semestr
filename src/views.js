@@ -80,21 +80,21 @@ export function shell(user, page, content) {
     ['subjects', 'book-open', 'Предметы'],
     ['tasks', 'list-checks', 'Задания'],
     ['calendar', 'calendar-days', 'Календарь'],
+    ['notifications', 'bell', 'Уведомления'],
   ]
     .map(
       ([key, glyph, label]) =>
-        `<a href="#/${key}" class="nav-item ${page === key ? 'active' : ''}" ${page === key ? 'aria-current="page"' : ''}>${icon(glyph)}<span>${label}</span></a>`,
+        `<a href="#/${key}" class="nav-item ${page === key ? 'active' : ''}" ${page === key ? 'aria-current="page"' : ''}>${icon(glyph)}<span>${label}</span>${key === 'notifications' ? '<span class="nav-count" data-unread-count hidden></span>' : ''}</a>`,
     )
     .join(
       '',
-    )}<a href="#/profile" class="nav-item ${page === 'profile' ? 'active' : ''}" ${page === 'profile' ? 'aria-current="page"' : ''}>${icon('user-round')}<span>Мой профиль</span></a><div class="nav-divider"></div><div class="future-nav"><span>Дальше в Семестре</span><span class="soon-tag">Скоро</span></div>${[
-    ['bell', 'Уведомления'],
-  ]
-    .map(
-      ([glyph, text]) =>
-        `<span class="nav-item unavailable" aria-disabled="true">${icon(glyph)}<span>${text}</span>${icon('lock-keyhole', 'nav-lock')}</span>`,
-    )
-    .join(
-      '',
-    )}</nav><div class="sidebar-bottom"><div class="sidebar-note">${icon('sprout')}<p>Большие результаты<br>начинаются с малого.</p></div><div class="sidebar-account"><span class="avatar avatar-small">${escape(initials(user.name))}</span><div><strong data-user-name>${escape(user.name)}</strong><span>Личный аккаунт</span></div><button type="button" class="icon-button" data-action="logout" aria-label="Выйти из аккаунта" title="Выйти из аккаунта">${icon('log-out')}</button></div></div></aside><div class="workspace-body"><header class="workspace-header"><span>Мой семестр <span class="breadcrumb-slash">/</span> <strong>${{ profile: 'Профиль', subjects: 'Предметы', tasks: 'Задания', calendar: 'Календарь' }[page] || 'Обзор'}</strong></span><div class="header-right"><span>${date}</span><a href="#/profile" class="avatar avatar-mini" aria-label="Открыть профиль">${escape(initials(user.name))}</a><button type="button" class="icon-button mobile-logout" data-action="logout" aria-label="Выйти из аккаунта">${icon('log-out')}</button></div></header><main class="workspace-main" id="main-content">${content}</main><footer class="workspace-footer"><span>Семестр — в твоём ритме.</span><span>Планировщик студента</span></footer></div></div><div class="toast-message" role="status" aria-live="polite" hidden></div>`;
+    )}<a href="#/profile" class="nav-item ${page === 'profile' ? 'active' : ''}" ${page === 'profile' ? 'aria-current="page"' : ''}>${icon('user-round')}<span>Мой профиль</span></a></nav><div class="sidebar-bottom"><div class="sidebar-note">${icon('sprout')}<p>Большие результаты<br>начинаются с малого.</p></div><div class="sidebar-account"><span class="avatar avatar-small">${escape(initials(user.name))}</span><div><strong data-user-name>${escape(user.name)}</strong><span>Личный аккаунт</span></div><button type="button" class="icon-button" data-action="logout" aria-label="Выйти из аккаунта" title="Выйти из аккаунта">${icon('log-out')}</button></div></div></aside><div class="workspace-body"><header class="workspace-header"><span>Мой семестр <span class="breadcrumb-slash">/</span> <strong>${
+    {
+      profile: 'Профиль',
+      subjects: 'Предметы',
+      tasks: 'Задания',
+      calendar: 'Календарь',
+      notifications: 'Уведомления',
+    }[page] || 'Обзор'
+  }</strong></span><div class="header-right"><span>${date}</span><a href="#/profile" class="avatar avatar-mini" aria-label="Открыть профиль">${escape(initials(user.name))}</a><button type="button" class="icon-button mobile-logout" data-action="logout" aria-label="Выйти из аккаунта">${icon('log-out')}</button></div></header><main class="workspace-main" id="main-content">${content}</main><footer class="workspace-footer"><span>Семестр — в твоём ритме.</span><span>Планировщик студента</span></footer></div></div><div class="toast-message" role="status" aria-live="polite" hidden></div>`;
 }

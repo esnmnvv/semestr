@@ -1,0 +1,132 @@
+.nav-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 11px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.notification-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.notification-list li + li {
+  border-top: 1px solid var(--line);
+}
+.notification-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  color: var(--ink);
+}
+.notification-item:hover {
+  background: #f7f9ff;
+}
+.notification-item.is-unread {
+  background: #f5f8ff;
+}
+.notification-icon {
+  display: grid;
+  flex: 0 0 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 10px;
+}
+.notification-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.notification-due_soon {
+  background: #fff4d6;
+  color: #9a6700;
+}
+.notification-overdue {
+  background: #ffe8e8;
+  color: #c4282d;
+}
+.notification-main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.notification-main > strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: #56647b;
+}
+.notification-task {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notification-due {
+  display: grid;
+  flex: 0 0 auto;
+  text-align: right;
+  color: #56647b;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.notification-due time {
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 15px;
+}
+.unread-dot {
+  flex: 0 0 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2346dd;
+}
+.notification-read {
+  flex: 0 0 auto;
+  color: #8d98ab;
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .nav-item {
+    position: relative;
+  }
+  .nav-count {
+    position: absolute;
+    top: 4px;
+    left: 26px;
+    min-width: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 18px;
+  }
+  .notification-item {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 14px 16px;
+  }
+  .notification-main {
+    flex-basis: calc(100% - 80px);
+  }
+  .notification-due {
+    order: 4;
+    flex-basis: 100%;
+    text-align: left;
+    padding-left: 52px;
+  }
+  .notification-read {
+    order: 5;
+    flex-basis: 100%;
+    padding-left: 52px;
+  }
+}
