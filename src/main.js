@@ -53,6 +53,7 @@ import {
 import { request } from './api.js';
 import { setFormErrors, showToast } from './feedback.js';
 import { profileView } from './profile-view.js';
+import { registerText } from './register-view.js';
 import { validateAuth, validateProfile } from './validation.js';
 import { authView, homeView, icon, timezoneLabel, shell } from './views.js';
 
@@ -230,11 +231,7 @@ root.addEventListener('submit', async (event) => {
       planner.reset();
       channel?.postMessage('signed-in');
       go('home');
-      showToast(
-        form.dataset.mode === 'register'
-          ? 'Аккаунт создан. Добро пожаловать в Семестр!'
-          : 'С возвращением!',
-      );
+      showToast(form.dataset.mode === 'register' ? registerText.success : 'С возвращением!');
     } else {
       render();
       showToast('Изменения профиля сохранены.');
