@@ -1,5 +1,6 @@
 import { escape, icon, timezoneLabel } from './views.js';
 import { SUBJECT_COLORS, TASK_STATUSES, TASK_PRIORITIES } from './validation.js';
+import { options, taskFilters } from './task-filters.js';
 
 export const colorMark = (color, className = 'color-dot') =>
   `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="${/^#[0-9a-fA-F]{6}$/.test(color) ? color : '#4263EB'}"/></svg>`;
@@ -43,40 +44,11 @@ export function subjectsView(subjects) {
     <div class="collection-footnote">${icon('info')} Цвет помогает узнавать предметы в списке заданий.</div>`;
 }
 
-const options = (items, selected) =>
-  items
-    .map(
-      (item) =>
-        `<option value="${item.value}" ${item.value === selected ? 'selected' : ''}>${escape(item.label)}</option>`,
-    )
-    .join('');
 function taskStateControls(task) {
   return `<div class="task-state-controls">
     <select class="state-select status-${task.status}" aria-label="Статус задания ${escape(task.title)}" data-task-state="status" data-id="${task.id}">${options(TASK_STATUSES, task.status)}</select>
     <select class="state-select priority-${task.priority}" aria-label="Приоритет задания ${escape(task.title)}" data-task-state="priority" data-id="${task.id}">${options(TASK_PRIORITIES, task.priority)}</select>
   </div>`;
-}
-function taskFilters(subjects, filters) {
-  const select = (name, label, items) =>
-    `<div class="filter-field"><label for="filter-${name}">${label}</label><select class="form-select" id="filter-${name}" name="${name}">${options(items, filters[name] || '')}</select></div>`;
-  return `<form id="task-filters" class="task-filters" role="search" aria-label="Поиск и фильтры заданий">
-    <div class="filter-field filter-search"><label for="filter-q">Поиск по названию</label><input type="search" class="form-control" id="filter-q" name="q" maxlength="150" value="${escape(filters.q || '')}" placeholder="Найти задание…"></div>
-    ${select('subject', 'По предмету', [{ value: '', label: 'Все предметы' }, ...subjects.map((s) => ({ value: s.id, label: s.name }))])}
-    ${select('status', 'По статусу', [{ value: '', label: 'Все статусы' }, ...TASK_STATUSES])}
-    ${select('priority', 'По приоритету', [{ value: '', label: 'Все приоритеты' }, ...TASK_PRIORITIES])}
-    ${select('deadline', 'По сроку', [
-      { value: '', label: 'Все сроки' },
-      { value: 'today', label: 'Сегодня' },
-      { value: 'week', label: 'Ближайшие 7 дней' },
-      { value: 'overdue', label: 'Просроченные' },
-    ])}
-    ${select('sort', 'Сортировка', [
-      { value: 'due', label: 'По сроку сдачи' },
-      { value: 'priority', label: 'По приоритету' },
-      { value: 'created', label: 'Сначала новые' },
-    ])}
-    <div class="filter-actions"><button class="btn btn-primary" type="submit">Найти</button><button class="btn btn-text" type="button" data-planner-action="reset-filters">Сбросить фильтры</button></div>
-  </form>`;
 }
 export function tasksView(data, subjects, timezone, filters = {}) {
   const filtered = ['q', 'subject', 'status', 'priority', 'deadline'].some((key) => filters[key]);
