@@ -7,6 +7,7 @@ import '@fontsource/golos-text/latin-500.css';
 import '@fontsource/golos-text/latin-600.css';
 import './style.css';
 import './planner.css';
+import './schedule.css';
 import { createPlanner } from './planner.js';
 import {
   Plus,
@@ -195,7 +196,7 @@ function render() {
         ? profileView(user)
         : homeView(user)
     : authView(route === 'register' ? 'register' : 'login');
-  document.title = `${user ? (route.startsWith('tasks') ? 'Мои задания' : route === 'subjects' ? 'Мои предметы' : route === 'profile' ? 'Мой профиль' : 'Обзор') : route === 'register' ? 'Регистрация' : 'Вход'} — Семестр`;
+  document.title = `${user ? (route.startsWith('calendar') ? 'Календарь' : route.startsWith('tasks') ? 'Мои задания' : route === 'subjects' ? 'Мои предметы' : route === 'profile' ? 'Мой профиль' : 'Обзор') : route === 'register' ? 'Регистрация' : 'Вход'} — Семестр`;
   drawIcons();
   if (user && planner.isRoute(route)) planner.load(route);
   if (route === 'profile' && user) {

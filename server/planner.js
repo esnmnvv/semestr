@@ -10,19 +10,22 @@ import {
   isUuid,
 } from '../src/validation.js';
 
+const PAGE_SIZE = 20;
+const overdueCondition = "t.due_at < now() AND t.status <> 'done'";
 const taskFields = `t.id, t.subject_id, t.title, t.description, t.due_at, t.created_at,
   t.updated_at, t.status, t.priority, t.completed_at, t.reminder_revision, s.name AS subject_name, s.teacher, s.color AS subject_color,
   to_char(t.due_at AT TIME ZONE p.timezone, 'YYYY-MM-DD') AS due_date,
   to_char(t.due_at AT TIME ZONE p.timezone, 'HH24:MI') AS due_time,
   p.timezone, (t.due_at < now()) AS is_past,
-  (t.due_at < now() AND t.status <> 'done') AS is_overdue`;
+  (${overdueCondition}) AS is_overdue`;
 const taskJoin = `FROM tasks t JOIN subjects s ON s.id = t.subject_id
   JOIN profiles p ON p.id = s.user_id`;
+const deadlineOrder = 't.due_at ASC, t.id ASC';
 
 export const DEADLINE_FILTERS = {
   today: `(t.due_at AT TIME ZONE p.timezone)::date = (now() AT TIME ZONE p.timezone)::date`,
   week: `t.due_at >= now() AND t.due_at <= ((now() AT TIME ZONE p.timezone) + interval '7 days') AT TIME ZONE p.timezone`,
-  overdue: `t.due_at < now() AND t.status <> 'done'`,
+  overdue: overdueCondition,
 };
 
 function fail(status, message, errors) {
@@ -66,12 +69,101 @@ async function getTask(client, id) {
   return result.rows[0];
 }
 
+function readPage(query, allowed) {
+  const page = query.page === undefined ? 1 : Number(query.page);
+  if (
+    !Number.isInteger(page) ||
+    page < 1 ||
+    page > 100000 ||
+    Object.keys(query).some((key) => !allowed.includes(key)) ||
+    Object.values(query).some((value) => typeof value !== 'string')
+  )
+    throw fail(422, 'Проверьте параметры поиска и номер страницы.');
+  return page;
+}
+
+async function tasksByDeadline(client, where, params, limit, offset = 0) {
+  const { rows } = await client.query(
+    `SELECT ${taskFields} ${taskJoin} WHERE ${where}
+    ORDER BY ${deadlineOrder} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, limit, offset],
+  );
+  return rows;
+}
+
 export function plannerRouter(pool, requireUser) {
   const router = Router();
   router.use(requireUser);
   router.param('id', (req, _res, next, id) => {
     if (!isUuid(id)) return next(fail(404, 'Запись не найдена.'));
     next();
+  });
+  router.get('/calendar', async (req, res) => {
+    const requestedPage = readPage(req.query, ['month', 'day', 'page']);
+    const { month, day } = req.query;
+    if (
+      (month !== undefined && validateDeadline({ due_date: `${month}-01` }).due_date) ||
+      (day !== undefined &&
+        (validateDeadline({ due_date: day }).due_date || day.slice(0, 7) !== month))
+    )
+      throw fail(422, 'Выберите существующий месяц и день в этом месяце.');
+
+    const data = await withUser(
+      pool,
+      req.session.userId,
+      async (client) => {
+        const profile = (
+          await client.query(
+            `SELECT timezone, to_char(now() AT TIME ZONE timezone, 'YYYY-MM-DD') AS today
+            FROM profiles WHERE id = $1`,
+            [req.session.userId],
+          )
+        ).rows[0];
+        if (!profile) throw fail(401, 'Войдите в аккаунт ещё раз.');
+        const { today, timezone } = profile;
+        const selectedMonth = month ?? today.slice(0, 7);
+        const selectedDay =
+          day ?? (today.startsWith(selectedMonth) ? today : `${selectedMonth}-01`);
+        const localDate = '(t.due_at AT TIME ZONE $2)::date';
+        const { rows: days } = await client.query(
+          `WITH month_tasks AS (
+            SELECT t.id, t.title, ${localDate} AS local_date,
+              row_number() OVER (PARTITION BY ${localDate} ORDER BY ${deadlineOrder}) AS position
+            ${taskJoin}
+            WHERE ${localDate} >= $1::date AND ${localDate} < $1::date + interval '1 month'
+          )
+          SELECT to_char(local_date, 'YYYY-MM-DD') AS date, count(*)::int AS total,
+            json_agg(json_build_object('id', id, 'title', title) ORDER BY position)
+              FILTER (WHERE position <= 2) AS previews
+          FROM month_tasks GROUP BY local_date ORDER BY local_date`,
+          [`${selectedMonth}-01`, timezone],
+        );
+        const total = days.find((item) => item.date === selectedDay)?.total ?? 0;
+        const page = Math.min(requestedPage, Math.ceil(total / PAGE_SIZE) || 1);
+        const tasks = total
+          ? await tasksByDeadline(
+              client,
+              `${localDate} = $1::date`,
+              [selectedDay, timezone],
+              PAGE_SIZE,
+              (page - 1) * PAGE_SIZE,
+            )
+          : [];
+        return {
+          month: selectedMonth,
+          day: selectedDay,
+          today,
+          timezone,
+          days,
+          tasks,
+          total,
+          page,
+          page_size: PAGE_SIZE,
+        };
+      },
+      { readOnlySnapshot: true },
+    );
+    res.json(data);
   });
   router.get('/subjects', async (req, res) => {
     const subjects = await withUser(
@@ -137,17 +229,15 @@ export function plannerRouter(pool, requireUser) {
   });
   router.get('/tasks', async (req, res) => {
     const query = req.query;
-    const page = query.page === undefined ? 1 : Number(query.page);
-    if (
-      !Number.isInteger(page) ||
-      page < 1 ||
-      page > 100000 ||
-      Object.keys(query).some(
-        (key) => !['page', 'q', 'subject', 'status', 'priority', 'deadline', 'sort'].includes(key),
-      ) ||
-      Object.values(query).some((value) => typeof value !== 'string')
-    )
-      throw fail(422, 'Проверьте параметры поиска и номер страницы.');
+    const page = readPage(query, [
+      'page',
+      'q',
+      'subject',
+      'status',
+      'priority',
+      'deadline',
+      'sort',
+    ]);
     const q = (query.q || '').trim();
     if (
       [...q].length > 150 ||
@@ -176,7 +266,7 @@ export function plannerRouter(pool, requireUser) {
       if (query.deadline) conditions.push(DEADLINE_FILTERS[query.deadline]);
       const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
       const order = {
-        due: 't.due_at ASC, t.id ASC',
+        due: deadlineOrder,
         priority:
           "CASE t.priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, t.due_at ASC, t.id ASC",
         created: 't.created_at DESC, t.id ASC',
@@ -187,14 +277,14 @@ export function plannerRouter(pool, requireUser) {
       const tasks = (
         await client.query(
           `SELECT ${taskFields} ${taskJoin} ${where}
-        ORDER BY ${order} LIMIT 20 OFFSET $${params.length + 1}`,
-          [...params, (page - 1) * 20],
+        ORDER BY ${order} LIMIT ${PAGE_SIZE} OFFSET $${params.length + 1}`,
+          [...params, (page - 1) * PAGE_SIZE],
         )
       ).rows;
       const profile = (
         await client.query('SELECT timezone FROM profiles WHERE id=$1', [req.session.userId])
       ).rows[0];
-      return { tasks, total, page, page_size: 20, timezone: profile.timezone };
+      return { tasks, total, page, page_size: PAGE_SIZE, timezone: profile.timezone };
     });
     res.json(result);
   });
